@@ -42,6 +42,8 @@ input[type=radio],input[type=checkbox]{accent-color:var(--green)}
 .syncb .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#9fd3ae}
 .syncb.warn .dot{background:#ffb347}
 .syncb.off .dot{background:#e8a097}
+.stepnav{display:flex;justify-content:space-between;gap:10px;margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
+.stepnav .btn{min-height:52px;font-size:17px;padding:0 22px}
 .trim{height:10px;background:repeating-linear-gradient(90deg,var(--oak) 0 38px,#b5814b 38px 41px,var(--oak) 41px 90px,#94622f 90px 92px);border-bottom:2px solid var(--oak2)}
 .wrap{display:grid;grid-template-columns:210px minmax(0,1fr) 370px;min-height:calc(100% - 78px)}
 .wrap.cust{grid-template-columns:210px minmax(0,1fr) 330px}
@@ -218,7 +220,7 @@ const POSTNAME={'2_875':'2-7/8" OD gate post','3':'3" SCH 40 post','4':'4" SCH 4
 const SIZE={'2_875':'2-7/8" OD','3':'3" SCH 40','4':'4" SCH 40','6':'6" SCH 40',wood:'6×6 PT',vinyl:'5×5 vinyl',alum:'3" aluminum'};
 const CONC={'2_875':3,'3':3,'4':4,'6':6,wood:2,vinyl:2,alum:2};
 const STATUS=['draft','submitted','approved','sent','signed','paid'];
-const STATUS_N={draft:'Draft',submitted:'Submitted',approved:'Approved',sent:'Sent',signed:'Signed',paid:'Deposit paid'};
+const STATUS_N={draft:'Draft',submitted:'Submitted',approved:'Approved',sent:'Sent',signed:'Signed',paid:'Deposit received'};
 
 const PB_DEFAULT={
   cl_fabric:0.62,cl_line_post:24,cl_term_post:38,cl_rail:34,cl_wire:0.08,cl_bar:6,cl_band:1.6,cl_cup:3.5,cl_dome:4,cl_loop:2.5,cl_ties:11,
@@ -242,7 +244,7 @@ const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v)
 let PB=Object.assign({},PB_DEFAULT,store.get('pdq.pb',{}));
 let SET=Object.assign({esriKey:'',rep:'Parker-D Fence Co.',link:'parkerdfence.com/p/'},store.get('pdq.set',{}));
 let quotes=store.get('pdq2.quotes',[]);
-const today=()=>new Date().toISOString().slice(0,10);
+const today=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const LOCK=/^\/quote/.test(location.pathname);
 const HOSTED=LOCK||/(workers\.dev|pages\.dev|parkerdfence\.com)$/.test(location.hostname);
 const API={ok:false,authed:false,pinSet:false,pin:store.get('pdq.pin',''),since:store.get('pdq.since',0),last:0,err:'',busy:false};
@@ -262,7 +264,7 @@ async function sync(){if(!API.authed||API.busy)return;API.busy=true;renderSync()
     else if(PBU>(sj.updatedAt||0))await call('/api/settings',{method:'PUT',body:JSON.stringify({updatedAt:PBU,PB})});
     API.since=Math.max(0,j.now-60000);store.set('pdq.since',API.since);store.set('pdq2.quotes',quotes);API.last=Date.now();API.err='';
     if(q&&q.syncedAt!==undefined){const f=quotes.find(x=>x.id===q.id);if(f)q.syncedAt=f.syncedAt}
-    if(cur==='gone'){load((quotes.find(x=>x.origin!=='self')||quotes[0]||{}).id);render()}else if(cur){const f=quotes.find(x=>x.id===q.id);if(f)q=JSON.parse(JSON.stringify(f));render()}else{renderRail();renderHead();if(step==='inbox')render()}}
+    if(cur==='gone'){q=blank('office');MV.reset();step='customer';render()}else if(cur){const f=quotes.find(x=>x.id===q.id);if(f)q=JSON.parse(JSON.stringify(f));render()}else{renderRail();renderHead();if(step==='inbox')render()}}
   catch(e){API.err=e.message||'offline';if(e.status===401)API.authed=false}finally{API.busy=false;renderSync()}}
 let pushT=0;const pushSoon=()=>{if(!API.authed)return;clearTimeout(pushT);pushT=setTimeout(sync,1500)};
 function renderSync(){const b=$('#syncbtn');if(!b)return;if(!API.ok||LOCK||mode!=='office'){b.hidden=true;return}b.hidden=false;
@@ -359,13 +361,23 @@ function calc(q,matKey){
   return{lines,mat,labor,cost,price,margin:price?(price-cost)/price:0,fenceFt,line,ends,corners,sections,gates,gateFt,kind,h,sp,n,conc,fromMap:G.fromMap};
 }
 
+/* ---------- option 2: always the step up from option 1 ---------- */
+const UP={cl_galv:'cl_black',cl_black:'alum',wood:'vinyl',vinyl:'alum',alum:null};
+function opt2(qq){const m1=qq.fence.material,h=+qq.fence.height||6,p1=calc(qq,m1).price;if(!p1)return null;
+  const tryM=mk=>{const hs=MAT[mk].heights;const hh=hs.includes(h)?h:hs.find(x=>x>=h);if(hh==null)return null;const R=calc(hh===h?qq:{...qq,fence:{...qq.fence,height:hh}},mk);return R.price>p1?{mk,h:hh,R}:null};
+  let o=UP[m1]&&tryM(UP[m1]);if(o)return o;let best=null;Object.keys(MAT).forEach(k=>{if(k===m1)return;const r=tryM(k);if(r&&(!best||r.R.price<best.R.price))best=r});if(best)return best;
+  const t=MAT[m1].heights.find(x=>x>h);return t?{mk:m1,h:t,R:calc({...qq,fence:{...qq.fence,height:t}},m1)}:null}
+const o2name=(o,qq=q)=>o?MAT[o.mk].name+(o.h!==(+qq.fence.height||6)||o.mk===qq.fence.material?`, ${o.h}'`:''):'';
+const o1name=(qq=q)=>MAT[qq.fence.material].name+`, ${+qq.fence.height||6}'`;
+function syncUp(){const o=opt2(q);q.upgrade=o?o.mk:null;q.upH=o?o.h:null;if(!o&&q.choice===2)q.choice=1;return o}
+
 /* ---------- state ---------- */
-let q=null,mode=store.get('pdq.mode','office'),step=null,ownerView=true,SAMPLE=null,DICT=null,DL=null,custDone=false;
+let q=null,mode=store.get('pdq.mode','office'),step=null,ownerView=store.get('pdq.costs',true),peek=false,lastStep=null,SAMPLE=null,DICT=null,DL=null,custDone=false;
 const OSTEPS=[['customer','Customer'],['map','Map & measure'],['fence','Fence & runs'],['gates','Gates'],['price','Price'],['proposal','Proposal & send'],['inbox','Web requests'],['book','Prices & settings']];
 const CSTEPS=[['map','Map your fence'],['style','Style & gates'],['estimate','Estimate & submit']];
 const steps=()=>mode==='office'?OSTEPS:CSTEPS;
-function load(id){const f=quotes.find(x=>x.id===id);q=f?JSON.parse(JSON.stringify(f)):sampleYard();MV.reset()}
-function persist(){const i=quotes.findIndex(x=>x.id===q.id);const c=JSON.parse(JSON.stringify(q));if(i>=0)quotes[i]=c;else quotes.unshift(c);
+function load(id){const f=quotes.find(x=>x.id===id);q=f?JSON.parse(JSON.stringify(f)):(HOSTED?blank(mode==='cust'?'self':'office'):sampleYard());MV.reset()}
+function persist(){if(!q.updatedAt&&!quotes.some(x=>x.id===q.id)){renderHead();return}const i=quotes.findIndex(x=>x.id===q.id);const c=JSON.parse(JSON.stringify(q));if(i>=0)quotes[i]=c;else quotes.unshift(c);
   if(!store.set('pdq2.quotes',quotes)){quotes=quotes.map(x=>x.id===q.id?x:Object.assign({},x,{mapImg:'',signature:''}));if(!store.set('pdq2.quotes',quotes))toast('Storage is full; older map pictures were dropped')}
   store.set('pdq2.last.'+mode,q.id);renderHead()}
 let saveT=0;const saveSoon=()=>{if(q)q.updatedAt=Date.now();clearTimeout(saveT);saveT=setTimeout(()=>{persist();pushSoon()},400)};
@@ -470,7 +482,7 @@ function tilesPending(v,W,H){const z=Math.max(3,Math.min(19,Math.round(Math.log2
   for(let ty=Math.floor(((-H/2)/v.s+v.cy)/tw);ty<=Math.floor(((H/2)/v.s+v.cy)/tw);ty++)for(let tx=Math.floor(((-W/2)/v.s+v.cx)/tw);tx<=Math.floor(((W/2)/v.s+v.cx)/tw);tx++){if(ty<0||ty>=N)continue;const t=getTile(z,((tx%N)+N)%N,ty);if(!t.ok&&!t.err)n++}return n}
 async function captureMap(){if(!(q.map.lines||[]).length||q.map.mode==='none')return;const qid=q.id;const W=1200,H=760,cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');const v=fitView(W,H);
   if(q.map.mode==='geo'){const t0=Date.now();while(tilesPending(v,W,H)&&Date.now()-t0<5000)await new Promise(r=>setTimeout(r,200));if(q.id!==qid)return}
-  try{drawBase(c,W,H,v);drawOver(c,W,H,v,false);q.mapImg=cv.toDataURL('image/jpeg',.85)}catch(e){c.fillStyle='#f3f6f3';c.fillRect(0,0,W,H);drawOver(c,W,H,v,false);try{q.mapImg=cv.toDataURL('image/jpeg',.85)}catch(e2){}}saveSoon();if(step==='proposal'){const p=$('#paper');if(p)p.innerHTML=paper(true),sigInit()}}
+  try{drawBase(c,W,H,v);drawOver(c,W,H,v,false);q.mapImg=cv.toDataURL('image/jpeg',.74)}catch(e){c.fillStyle='#f3f6f3';c.fillRect(0,0,W,H);drawOver(c,W,H,v,false);try{q.mapImg=cv.toDataURL('image/jpeg',.74)}catch(e2){}}saveSoon();if(step==='proposal'){const p=$('#paper');if(p)p.innerHTML=paper(true),sigInit()}}
 function updateMapHud(){const t=$('#mtotal');if(!t)return;const R=calc(q,q.fence.material);t.innerHTML=`<b>${ft0(R.fenceFt)}</b> fence · ${R.gates} gate${R.gates===1?'':'s'} · ${R.corners} corner${R.corners===1?'':'s'}`;
   const h=$('#mhelp');if(h)h.textContent=MV.tool==='draw'?(MV.cur!=null?'Tap to add the next post. Tap the last post to finish, the first post to close a loop.':'Tap the map to drop the first post. Drag any post to adjust it.'):MV.tool==='gate'?'Tap on a fence line to add a gate. Drag a gate to slide it.':MV.tool==='cal'?'Tap both ends of something you know the length of (a lot line, the GIS scale bar).':'Drag to pan, pinch or scroll to zoom. Tap a post to select it.'}
 
@@ -494,7 +506,7 @@ async function geocode(a){try{const r=await fetch(`https://geocode.arcgis.com/ar
   const r=await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=${encodeURIComponent(a)}`);const j=await r.json();if(!j[0])throw new Error('none');return{lat:+j[0].lat,lng:+j[0].lon,label:j[0].display_name}}
 async function parcelsAt(lat,lng){const d=0.0014;const qs=`/query?geometry=${lng-d},${lat-d},${lng+d},${lat+d}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&returnGeometry=true&outSR=4326&resultRecordCount=80&f=geojson`;
   let j=null;for(const b of['https://services.nconemap.gov/secure/rest/services/NC1Map_Parcels/FeatureServer/1','https://services.gis.nc.gov/secure/rest/services/NC1Map_Parcels/FeatureServer/1']){try{const r=await fetch(b+qs);j=await r.json();if(j.features)break}catch(e){}}
-  if(!j||!j.features)return[];const out=[];j.features.forEach(f=>{const g=f.geometry;if(!g)return;const polys=g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];polys.forEach(pl=>{const ring=pl[0].map(([x,y])=>[y,x]);ring.pop();out.push({ring,subject:inside([lat,lng],ring)})})});return out}
+  if(!j||!j.features)return[];const out=[];j.features.forEach(f=>{const g=f.geometry;if(!g)return;const polys=g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];polys.forEach(pl=>{const ring=pl[0].map(([x,y])=>[y,x]);ring.pop();const subject=inside([lat,lng],ring);const near=ring.some(p=>hav(p,[lat,lng])<160);if(subject||near)out.push({ring:ring.map(p=>[Math.round(p[0]*1e7)/1e7,Math.round(p[1]*1e7)/1e7]),subject})})});return out.slice(0,40)}
 function inside(p,ring){let c=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if(((a[0]>p[0])!==(b[0]>p[0]))&&(p[1]<(b[1]-a[1])*(p[0]-a[0])/(b[0]-a[0])+a[1]))c=!c}return c}
 async function findAddr(a){if(!a.trim())return;const m=$('#srcmsg');if(m)m.textContent='Finding the property…';
   try{const g=await geocode(a);q.map={...q.map,mode:'geo',addr:g.label||a,lat:g.lat,lng:g.lng,view:null,parcels:[]};if(!q.customer.address)q.customer.address=a;MV.v=null;MV.tileErr=0;MV.tileOk=0;
@@ -511,7 +523,7 @@ function renderRail(){const ss=steps();$('#rail').innerHTML=ss.map(([k,t],i)=>`<
   `<div class="truck" aria-hidden="true"><svg viewBox="0 0 180 90" width="100%"><g fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"><path d="M18 62 V44 H58 V28 H84 L92 44 H118 V62"/><path d="M118 46 H162 V62 H118"/><path d="M62 32 H80 L86 44 H62 Z"/></g><g fill="#a8743f" stroke="#fff" stroke-width="2"><circle cx="128" cy="40" r="8"/><circle cx="146" cy="40" r="8"/><circle cx="137" cy="28" r="8"/></g><g stroke="#fff" stroke-width="2.5" fill="#1f4d34"><circle cx="40" cy="66" r="13"/><circle cx="140" cy="66" r="13"/></g><g stroke="#fff" stroke-width="1"><path d="M40 53 V79 M27 66 H53 M31 57 L49 75 M49 57 L31 75"/><path d="M140 53 V79 M127 66 H153 M131 57 L149 75 M149 57 L131 75"/></g></svg><div class="small" style="color:#cfe0d3;text-align:center">Reliable fencing since 1955</div></div>`}
 function renderHead(){$('#m-office').setAttribute('aria-pressed',mode==='office');$('#m-cust').setAttribute('aria-pressed',mode==='cust');$('#open').hidden=$('#newq').hidden=false;
   const sel=$('#open');const list=mode==='office'?quotes:quotes.filter(x=>x.id===q.id);
-  sel.innerHTML=mode==='office'?`<option value="">Open quote…</option>`+list.map(x=>`<option value="${esc(x.id)}" ${x.id===q.id?'selected':''}>${esc(x.number)} · ${esc(x.customer.name||'Untitled')} · ${esc(STATUS_N[x.status]||'Draft')}</option>`).join('')+`<option value="@yard">Example: backyard on demo lot</option><option value="@charter">Example: charter school gates</option>`:`<option value="">Your quote</option>`;
+  sel.innerHTML=mode==='office'?`<option value="">Open quote…</option>`+list.map(x=>`<option value="${esc(x.id)}" ${x.id===q.id?'selected':''}>${esc(x.number)} · ${esc(x.customer.name||'Untitled')} · ${esc(STATUS_N[x.status]||'Draft')}</option>`).join('')+(HOSTED?'':`<option value="@yard">Example: backyard on demo lot</option><option value="@charter">Example: charter school gates</option>`):`<option value="">Your quote</option>`;
   sel.hidden=mode!=='office';$('#newq').textContent=mode==='office'?'+ New quote':'Start over';
   $('#qnum').textContent=mode==='office'?q.number:'Build your own fence quote';$('#qsub').textContent=mode==='office'?(q.customer.name||'New customer')+' · '+(STATUS_N[q.status]||'Draft')+(q.origin==='self'?' · from website':''):'Parker-D Fence Co. · Gastonia, NC · 704-864-7173';
   $('#wrap').classList.toggle('cust',mode==='cust');$('.seg').hidden=LOCK;renderSync()}
@@ -525,7 +537,7 @@ V.customer=()=>`<h1>Customer</h1><p class="lede">Typed once; it fills the propos
 V.map=()=>{const cust=mode==='cust';const m=q.map;const kind=m.mode;
   return`<h1>${cust?'Draw your fence':'Map & measure'}</h1><p class="lede">${cust?'Find your home, then tap along the lot to place your fence posts. We measure every run from the county map for you.':'Satellite imagery with county parcel lines, measured to the inch. Draw the fence, drop the gates, and the takeoff updates as you go.'}</p>
   <div class="src"><form id="addrform"><input id="addr" type="search" placeholder="Property address, e.g. 185 Mariposa Rd, Stanley NC" value="${esc(m.addr||q.customer.address||'')}" aria-label="Property address" autocomplete="street-address"><button class="btn pri" type="submit">Find</button></form>
-  <div class="row"><button class="btn sm" type="button" id="usedemo" ${kind==='demo'?'aria-pressed="true"':''}>Demo lot</button><label class="btn sm" for="gisup">GIS screenshot</label><input id="gisup" type="file" accept="image/*" hidden></div></div>
+  <div class="row">${HOSTED?'':`<button class="btn sm" type="button" id="usedemo" ${kind==='demo'?'aria-pressed="true"':''}>Demo lot</button>`}<label class="btn sm" for="gisup">GIS screenshot</label><input id="gisup" type="file" accept="image/*" hidden></div></div>
   <div class="note" id="srcmsg" style="margin:-4px 0 8px">${kind==='geo'&&m.addr?esc(m.addr):kind==='demo'?'Illustrated demo lot (100\' × 180\'), drawn to scale at 4 px per foot. Live satellite loads when the app is hosted.':kind==='image'?(+m.ftPerPx?`GIS screenshot · scale ${(1/m.ftPerPx).toFixed(2)} px per foot`:'GIS screenshot · set the scale before drawing'):''}</div>
   <div id="banner"></div>
   <div class="mapbox" id="mapbox"><canvas aria-label="Map. Tap to place fence posts."></canvas>
@@ -533,9 +545,9 @@ V.map=()=>{const cust=mode==='cust';const m=q.map;const kind=m.mode;
    <div class="tool"><button type="button" id="mundo" aria-label="Undo">Undo</button><button type="button" id="mfit">Fit</button><button type="button" id="zin" aria-label="Zoom in">+</button><button type="button" id="zout" aria-label="Zoom out">−</button></div></div>
    <div class="mhint"><div class="pill" id="mhelp"></div><div class="pill" id="mtotal"></div></div></div>
   <div id="calbox"></div><div id="selbox" style="margin-top:12px"></div><div id="linebox"></div>
-  ${cust?`<div class="row" style="margin-top:6px"><button class="btn pri" type="button" data-step="style">Next: style & gates</button></div>`:''}`};
+`};
 function renderBanner(force){const b=$('#banner');if(!b)return;if(!(MV.blocked||force)||q.map.mode!=='geo'){b.innerHTML='';return}
-  b.innerHTML=`<div class="banner"><b>Satellite and county maps can't load in this preview.</b> The preview window blocks outside map servers. Once the app is hosted on Parker-D's own site, the address search, Esri satellite imagery and NC OneMap parcel lines load here. For now: <div class="row" style="margin-top:8px"><button class="btn sm pri" type="button" id="usedemo2">Use the demo lot</button><label class="btn sm" for="gisup">Upload a GIS screenshot</label></div></div>`}
+  b.innerHTML=HOSTED?`<div class="banner"><b>The satellite map didn't load.</b> Check the internet connection and try the address again. You can also measure from a county GIS screenshot. <div class="row" style="margin-top:8px"><label class="btn sm" for="gisup">Upload a GIS screenshot</label></div></div>`:`<div class="banner"><b>Satellite and county maps can't load in this preview.</b> The preview window blocks outside map servers. They load on the hosted site. <div class="row" style="margin-top:8px"><button class="btn sm pri" type="button" id="usedemo2">Use the demo lot</button><label class="btn sm" for="gisup">Upload a GIS screenshot</label></div></div>`}
 function renderCal(){const b=$('#calbox');if(!b)return;if(q.map.mode!=='image'){b.innerHTML='';return}const n=MV.cal.length;
   b.innerHTML=`<div class="card" style="margin-top:12px"><h3>Scale</h3><p class="note" style="margin-top:0">Pick the Scale tool, tap both ends of a distance you trust (a lot line with its GIS dimension, or the map's scale bar), then type that distance. ${+q.map.ftPerPx?`Current scale: ${(1/q.map.ftPerPx).toFixed(2)} px per foot.`:''}</p>
   <div class="row"><label style="flex:0 1 200px">Known distance, ft<input id="calft" type="number" min="0" step="0.1" placeholder="e.g. 100"></label><button class="btn pri" type="button" id="calset" style="margin-top:22px" ${n===2?'':'disabled'}>Set scale</button><span class="note" style="margin-top:22px">${n<2?`Tap ${2-n} more point${n===1?'':'s'} on the map`:'Two points marked'}</span></div></div>`}
@@ -548,7 +560,7 @@ function renderLines(){const b=$('#linebox');if(!b)return;const L=q.map.lines||[
   b.innerHTML=`<div class="card"><h3>Measured lines</h3>${L.map((ln,li)=>{const n=ln.pts.length,m=ln.closed&&n>=3?n:n-1;const ls=[];for(let k=0;k<m;k++)ls.push(segFt(q,ln.pts[k],ln.pts[(k+1)%n]));const tot=ls.reduce((a,b)=>a+b,0);
     return`<div class="row" style="justify-content:space-between;border-bottom:1px solid #edf1ee;padding:6px 0"><div><b>Line ${li+1}</b> · ${ft0(tot)}${ln.closed?' · closed loop':''}<div class="chips" style="margin-top:4px">${ls.map((x,k)=>`<span class="chip">Run ${k+1}: ${ft(Math.round(x*2)/2)}</span>`).join('')}</div></div><button class="btn sm" type="button" data-delline="${li}">Delete line</button></div>`}).join('')}
     <p class="note" style="margin-bottom:0">Each line's ends get terminal posts; every bend is a corner post with its extra fittings. Lengths follow the ground plan, so steep slopes run a little longer in the field.</p></div>`}
-V.fence=()=>{const m=MAT[q.fence.material];const R=calc(q,q.fence.material);const G=geom(q);
+V.fence=()=>{const m=MAT[q.fence.material];const G0=geom(q);if(!G0.fromMap&&!q.fence.runs.length)q.fence.runs=[{len:''}];const R=calc(q,q.fence.material);const G=geom(q);
  return`<h1>Fence & runs</h1><p class="lede">${G.fromMap?'Runs come straight from the map. Pick the fence and the ground.':'No map drawing on this quote, so type the runs. Each new run is a corner.'}</p>
  ${G.fromMap?'':`<div class="card"><h3>Describe the job</h3><label>Say or type it the way you'd write it on the pad<textarea id="nl" placeholder="e.g. 240 ft of 6' galv chain link, 2 corners, 12' double drive gate, tear out old fence"></textarea></label>
  <div class="row" style="margin-top:10px"><button class="btn pri" type="button" id="nlgo">Fill in the quote</button><button class="btn" type="button" id="mic" ${DICT?'':'hidden'}>Dictate</button><span class="note" id="nlmsg">${SAMPLE?'Claude reads the notes and sets the fields below.':'Quick parser: footage, height, material, corners and gates.'}</span></div></div>`}
@@ -556,52 +568,53 @@ V.fence=()=>{const m=MAT[q.fence.material];const R=calc(q,q.fence.material);cons
  <div class="card"><h3>Runs</h3>${G.fromMap?`<div class="chips">${G.runs.map((x,k)=>`<span class="chip">Run ${k+1}: ${ft(Math.round(x*2)/2)}</span>`).join('')}</div><p class="note">Edit on the <button class="btn sm" type="button" data-step="map">map</button></p>`:
  `<div class="runs">${q.fence.runs.map((r,i)=>`<div class="run"><b>Run ${i+1}</b><input type="number" inputmode="decimal" min="0" step="0.5" id="run-${i}" data-run="${i}" value="${esc(r.len)}" aria-label="Run ${i+1} length in feet"><span class="turn">${i<q.fence.runs.length-1?'ft, then corner':'ft'}</span><button class="x" type="button" data-delrun="${i}" aria-label="Remove run ${i+1}">×</button></div>`).join('')}</div>
  <div class="row"><button class="btn" type="button" id="addrun">+ Add run (turn a corner)</button><label class="check"><input type="checkbox" data-k="fence.closed" id="f-closed" ${q.fence.closed?'checked':''}>Closed loop</label></div>`}
- <div class="chips" style="margin-top:12px"><span class="chip">${ft0(R.fenceFt)} of fence</span><span class="chip">${R.corners} corner${R.corners===1?'':'s'}</span><span class="chip">${R.ends} end post${R.ends===1?'':'s'}</span><span class="chip">${R.line} line posts @ ${R.sp}'</span><span class="chip">${R.gates} gate${R.gates===1?'':'s'}</span></div></div>
+ <div class="chips" id="fchips" style="margin-top:12px">${fchips()}</div></div>
  <div class="card"><h3>Existing fence</h3><div class="grid">${inp('fence.removal','Tear out, ft','number','min="0" step="1"')}<label class="check" style="margin-top:22px"><input type="checkbox" data-k="fence.haul" id="f-haul" ${q.fence.haul?'checked':''}>Haul away and dispose</label></div></div>`};
+function fchips(){const R=calc(q,q.fence.material);return`<span class="chip">${ft0(R.fenceFt)} of fence</span><span class="chip">${R.corners} corner${R.corners===1?'':'s'}</span><span class="chip">${R.ends} end post${R.ends===1?'':'s'}</span><span class="chip">${R.line} line posts @ ${R.sp}'</span><span class="chip">${R.gates} gate${R.gates===1?'':'s'}</span>`}
+function gdesc(i){const kind=MAT[q.fence.material].kind,g=q.gates[i],s=gateSpec(g,kind);return{head:`Gate ${i+1} · ${ft(s.w)} ${GT[g.type].short}`,note:`${s.leaves} lea${s.leaves>1?'ves':'f'} of ${ft(s.leaf)} · ${s.leaves}× ${POSTNAME[s.hp]}${s.latchPosts?` · ${s.latchPosts}× ${POSTNAME[s.lp]} latch`:''} · ${HINGE[s.hcls].name.toLowerCase()} · ${LATCH[s.latch].name.toLowerCase()}${s.dbl?' + center stop':''}`}}
 V.gates=()=>{const kind=MAT[q.fence.material].kind;const G=geom(q);const runOpts=[[-1,'Stand-alone opening (no fence)']].concat(q.fence.runs.map((r,i)=>[i,`In run ${i+1} (${ft(+r.len||0)})`]));
  return`<h1>Gates</h1><p class="lede">Post sizes, hinges and latches pick themselves from the leaf width. ${G.fromMap?'Gates placed on the map show where they sit.':''}</p>
- ${q.gates.map((g,i)=>{const s=gateSpec(g,kind);const r=G.runOf(g);return`<div class="gate"><div class="head"><b>Gate ${i+1} · ${ft(s.w)} ${GT[g.type].short}</b><button class="x" type="button" data-delgate="${i}" aria-label="Remove gate ${i+1}">×</button></div>
+ ${q.gates.map((g,i)=>{const s=gateSpec(g,kind);const r=G.runOf(g);return`<div class="gate"><div class="head"><b id="ghead-${i}">${esc(gdesc(i).head)}</b><button class="x" type="button" data-delgate="${i}" aria-label="Remove gate ${i+1}">×</button></div>
  <div class="grid">${sel(`gates.${i}.type`,'Type',Object.entries(GT).map(([k,t])=>[k,t.name]))}${inp(`gates.${i}.width`,'Opening width, ft','number','min="0" step="0.5"')}
  ${g.line!=null?`<label>Location<input value="On the map: line ${g.line+1}, run ${r+1}" disabled></label>`:sel(`gates.${i}.run`,'Location',runOpts)}${sel(`gates.${i}.latch`,'Latch',Object.entries(LATCH).map(([k,t])=>[k,t.name]))}
  ${kind==='cl'?sel(`gates.${i}.hinge`,'Hinge post',[['auto','Auto by leaf width'],['2_875','2-7/8" OD'],['4','4" SCH 40'],['6','6" SCH 40']]):''}${inp(`gates.${i}.qty`,'How many','number','min="1" step="1"')}</div>
  ${g.type==='single'?`<label class="check"><input type="checkbox" data-k="gates.${i}.shared" id="f-shared-${i}" ${g.shared?'checked':''}>One leaf closes two openings (adds a second latch post)</label>`:''}
- <p class="note" style="margin:8px 0 0">${s.leaves} lea${s.leaves>1?'ves':'f'} of ${ft(s.leaf)} · ${s.leaves}× ${esc(POSTNAME[s.hp])}${s.latchPosts?` · ${s.latchPosts}× ${esc(POSTNAME[s.lp])} latch`:''} · ${HINGE[s.hcls].name.toLowerCase()} · ${LATCH[s.latch].name.toLowerCase()}${s.dbl?' + center stop':''}</p></div>`}).join('')}
+ <p class="note" id="gnote-${i}" style="margin:8px 0 0">${esc(gdesc(i).note)}</p></div>`}).join('')}
  <div class="row"><button class="btn pri" type="button" data-addgate="walk">+ Walk gate</button><button class="btn" type="button" data-addgate="single">+ Single drive</button><button class="btn" type="button" data-addgate="double">+ Double drive</button>${G.fromMap?'<span class="note">or use the Gate tool on the map</span>':''}</div>`};
-V.price=()=>{const R=calc(q,q.fence.material),U=calc(q,q.upgrade);
+V.price=()=>{const R=calc(q,q.fence.material),O2=syncUp(),U=O2?O2.R:{mat:0,labor:0,cost:0,price:0};
  return`<h1>Price</h1><p class="lede">Cost comes from the price book. He sets the markup; the customer only ever sees totals.</p>
  <div class="card"><h3>Markup</h3><div class="range"><input type="range" min="0" max="80" step="1" id="f-markup" data-k="markup" value="${esc(q.markup)}" aria-label="Markup percent"><b id="mkv">${esc(q.markup)}%</b></div><p class="note" id="mkn">Gross margin ${(R.margin*100).toFixed(1)}% · ${money(R.price-R.cost)} over cost</p></div>
- <div class="card"><h3>Two options for the customer</h3><div class="grid">${sel('fence.material','Option 1 (quoted)',matOpts())}${sel('upgrade','Option 2 (upgrade)',matOpts())}</div>
+ <div class="card"><h3>Two options for the customer</h3><div class="grid">${sel('fence.material','Option 1 (quoted)',matOpts())}<label>Option 2 (automatic upgrade)<input value="${esc(O2?o2name(O2):'None: this is already the top option')}" disabled></label></div>
  <div class="scroll"><table class="take" style="margin-top:12px"><tr class="g"><td>Line</td><td class="q">Option 1</td><td class="q">Option 2</td></tr>
  <tr><td>Materials</td><td class="q">${money(R.mat)}</td><td class="q">${money(U.mat)}</td></tr><tr><td>Labor</td><td class="q">${money(R.labor)}</td><td class="q">${money(U.labor)}</td></tr><tr><td>Cost</td><td class="q">${money(R.cost)}</td><td class="q">${money(U.cost)}</td></tr>
  <tr><td><b>Customer price</b></td><td class="q">${money(R.price)}</td><td class="q">${money(U.price)}</td></tr><tr><td>Deposit at ${PB.deposit}%</td><td class="q">${money(R.price*PB.deposit/100)}</td><td class="q">${money(U.price*PB.deposit/100)}</td></tr></table></div></div>`};
-V.proposal=()=>{if(!q.mapImg&&(q.map.lines||[]).length)captureMap();const R=calc(q,q.fence.material),U=calc(q,q.upgrade),ch=q.choice===2?U:R;const c=q.customer;
+V.proposal=()=>{if(!q.mapImg&&(q.map.lines||[]).length)captureMap();syncUp();const c=q.customer;
  const pend=q.origin==='self'&&q.status==='submitted';
  return`<h1>Proposal & send</h1><div class="steps">${STATUS.map(s=>`<span class="${STATUS.indexOf(s)<=STATUS.indexOf(q.status||'draft')?'on':''}">${STATUS_N[s]}</span>`).join('')}</div>
  ${pend?`<div class="banner" style="margin-top:12px"><b>Website request from ${esc(c.name||'a customer')}.</b> Check the drawing and the price, then approve to turn it into a proposal you send. <div class="row" style="margin-top:8px"><button class="btn sm" type="button" data-step="map">Check the map</button><button class="btn sm pri" type="button" id="approve">Approve</button></div></div>`:''}
- <div class="card" style="margin-top:14px"><h3>Send it</h3><div class="grid">${inp('customer.email','Customer email','email','placeholder="name@example.com"')}${inp('customer.phone','Customer mobile','tel','placeholder="704-555-0100"')}</div>
- <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="mkemail" ${pend?'disabled':''}>Write the email</button><button class="btn pri" type="button" id="mktext" ${pend?'disabled':''}>Write the text</button><button class="btn" type="button" id="pdf">Download PDF</button><button class="btn oak" type="button" id="share" hidden>Share PDF…</button></div>
- <div id="compose"></div></div>
+ <div class="card" style="margin-top:14px"><h3>Send the proposal</h3><div class="grid">${inp('customer.email','Customer email','email','placeholder="name@example.com"')}${inp('customer.phone','Customer mobile','tel','placeholder="704-555-0100"')}</div>
+ <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="sendemail" ${pend?'disabled':''}>Email proposal</button><button class="btn pri" type="button" id="sendtext" ${pend?'disabled':''}>Text proposal</button><button class="btn" type="button" id="pdf">Download PDF</button></div>
+ <p class="note" style="margin-bottom:0">${canShareFiles()?'Opens Mail or Messages with the proposal PDF attached and the message written. The customer\'s email or number is copied; paste it into To.':'Downloads the PDF and opens your email or text app with the message written; attach the PDF and send.'}${q.sentAt?` Last sent ${esc(new Date(q.sentAt).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}.`:''}</p></div>
  <div class="row" style="justify-content:space-between;margin:6px 0 12px"><h3 class="slab" style="font-size:22px">What the customer sees</h3><button class="btn" type="button" id="copy">Copy as text</button></div>
  <div class="paper" id="paper">${paper(true)}</div>`};
 V.inbox=()=>{const reqs=quotes.filter(x=>x.origin==='self');
- return`<h1>Web requests</h1><p class="lede">Self-built quotes from the website land here. Check the drawing, approve the same day, and send the proposal with a deposit link.</p>${API.authed?'<button class="btn sm" type="button" id="syncnow" style="margin-bottom:12px">Check for new requests</button>':''}
+ return`<h1>Web requests</h1><p class="lede">Quotes customers build themselves land here. Check the drawing and price, approve, and send the proposal the same day.</p><p class="note" style="margin-top:-8px">Customer page: <b>${esc(location.origin)}/quote</b></p>${API.authed?'<button class="btn sm" type="button" id="syncnow" style="margin-bottom:12px">Check for new requests</button>':''}
  <div class="inbox">${reqs.length?reqs.map(x=>{const R=calc(x,x.fence.material);return`<div class="card req"><div><b>${esc(x.customer.name||'Unnamed')}</b> <span class="chip ${x.status==='submitted'?'oak':''}">${STATUS_N[x.status]||'Draft'}</span><div class="note">${esc(x.customer.address)} ${esc(x.customer.city)} · ${esc(x.customer.phone)} ${esc(x.customer.email)}</div>
   <div class="chips" style="margin-top:6px"><span class="chip">${ft0(R.fenceFt)} ${esc(MAT[x.fence.material].short)}, ${R.h}'</span><span class="chip">${R.gates} gate${R.gates===1?'':'s'}</span><span class="chip">Estimate ${money(R.price)}</span>${x.submittedAt?`<span class="chip">${esc(ago(x.submittedAt))}</span>`:''}</div>${x.notes?`<div class="note" style="margin-top:6px">${esc(x.notes)}</div>`:''}</div>
-  <div class="row"><button class="btn" type="button" data-review="${esc(x.id)}">Review</button>${x.status==='submitted'?`<button class="btn pri" type="button" data-approve="${esc(x.id)}">Approve</button>`:''}</div></div>`}).join(''):'<div class="card">No website requests yet. Switch to Customer self-quote at the top to try one.</div>'}</div>`};
-V.book=()=>`<h1>Prices & settings</h1><p class="lede">His costs, not customer prices. Sample numbers until his supplier's sheet goes in; every quote updates.</p>
+  <div class="row"><button class="btn" type="button" data-review="${esc(x.id)}">Review</button>${x.status==='submitted'?`<button class="btn pri" type="button" data-approve="${esc(x.id)}">Approve</button>`:''}</div></div>`}).join(''):'<div class="card">No requests yet. Customers who build a quote at the customer page above show up here.</div>'}</div>`};
+V.book=()=>`<h1>Prices & settings</h1><p class="lede">Parker-D's costs, not customer prices. Every quote is priced from this list, so keep it current with the supplier's sheet.</p>
  ${API.ok?`<div class="card"><h3>Office sync</h3><p class="note" style="margin-top:0">Status: <b id="syncstate"></b>. Quotes, prices and website requests sync through Parker-D's Cloudflare database. Each device asks for the office PIN once.</p><div class="row"><button class="btn pri" type="button" id="syncnow">Sync now</button><button class="btn" type="button" id="pinchange">${API.authed?'Change PIN on this device':'Enter PIN'}</button></div></div>`:''}
- <div class="card"><h3>Sending</h3><div class="grid">${['rep','link','esriKey'].map(k=>`<label>${{rep:'Sign emails as',link:'Proposal link prefix',esriKey:'ArcGIS API key (optional)'}[k]}<input data-set="${k}" id="set-${k}" value="${esc(SET[k])}" ${k==='esriKey'?'type="password" autocomplete="off"':''}></label>`).join('')}</div><p class="note">The free Esri imagery works for testing; for the live business site, a free ArcGIS Location Platform key covers 2 million tiles a month.</p></div>
+ <div class="card"><h3>Sending</h3><div class="grid">${['rep','esriKey'].map(k=>`<label>${{rep:'Sign emails and texts as',esriKey:'ArcGIS API key (optional)'}[k]}<input data-set="${k}" id="set-${k}" value="${esc(SET[k])}" ${k==='esriKey'?'type="password" autocomplete="off"':''}></label>`).join('')}</div><p class="note">Satellite imagery works without a key. A free ArcGIS Location Platform key (2 million map tiles a month) is the recommended setup for business use.</p></div>
  ${PBL.map(([g,items])=>`<div class="card"><h3>${g}</h3><div class="book">${items.map(([k,t])=>`<label>${esc(t)}<input type="number" step="0.01" min="0" data-pb="${k}" id="pb-${k}" value="${esc(PB[k])}"></label>`).join('')}</div></div>`).join('')}
  <div class="card"><h3>Backup</h3><p class="note" style="margin-top:0">Quotes and prices are saved on this device. Download a backup every week or so, and use Restore to move everything to another iPad or computer.</p><div class="row"><button class="btn pri" type="button" id="backup">Download backup</button><label class="btn" for="restore">Restore from backup</label><input id="restore" type="file" accept=".json,application/json" hidden></div></div>
- <div class="row"><button class="btn" type="button" id="pbreset">Reset to sample prices</button><button class="btn" type="button" id="wipe">Clear this device</button></div>`;
+ <div class="row"><button class="btn" type="button" id="pbreset">Reset to starting prices</button><button class="btn" type="button" id="wipe">Clear this device</button></div>`;
 /* customer views */
 V.style=()=>{const R=calc(q,q.fence.material);const kind=MAT[q.fence.material].kind;
  return`<h1>Style & gates</h1><p class="lede">Pick the fence you want. Prices update as you go.</p>
  <div class="styles" role="group" aria-label="Fence style">${Object.entries(MAT).map(([k,m])=>`<button type="button" class="style" data-mat="${k}" aria-pressed="${q.fence.material===k}"><div class="sw ${k}"></div>${esc(m.name)}<div class="note" style="font-weight:400">${esc(BLURB[k])}</div><div class="slab" style="font-size:20px;color:var(--green);margin-top:4px">${money(calc(q,k).price)}</div></button>`).join('')}</div>
  <div class="card" style="margin-top:16px"><div class="grid">${sel('fence.height','Height',MAT[q.fence.material].heights.map(h=>[h,h+' ft']))}${sel('fence.terrain','Your yard is',Object.entries(TERRAIN).map(([k,t])=>[k,t.name]))}${inp('fence.removal','Old fence to remove, ft (0 if none)','number','min="0" step="1"')}</div></div>
  <div class="card"><h3>Gates</h3>${q.gates.length?q.gates.map((g,i)=>`<div class="row" style="border-bottom:1px solid #edf1ee;padding:6px 0"><b style="flex:1">Gate ${i+1}</b>${sel(`gates.${i}.type`,'',Object.entries(GT).map(([k,t])=>[k,t.name]),'aria-label="Gate type"')}${inp(`gates.${i}.width`,'','number','min="3" step="1" aria-label="Gate width, ft" style="width:90px"')}<span class="note">ft</span><button class="x" type="button" data-delgate="${i}" aria-label="Remove gate">×</button></div>`).join(''):'<p class="note">No gates yet. Use the Gate tool on the map to tap where one goes.</p>'}
- <button class="btn sm" type="button" data-step="map" style="margin-top:10px">Back to the map</button></div>
- <div class="row"><button class="btn pri" type="button" data-step="estimate">See my estimate</button></div>`};
+ <button class="btn sm" type="button" data-step="map" style="margin-top:10px">Back to the map</button></div>`};
 V.estimate=()=>{const R=calc(q,q.fence.material);if(custDone)return`<h1>Thanks, we have it.</h1><p class="lede">Your fence plan is with Parker-D. We review requests the same business day and send a confirmed proposal you can sign and pay online.</p><div class="card"><div class="kv"><span>Request</span><span>${esc(q.number)}</span><span>Estimate</span><span>${money(R.price)}</span><span>Fence</span><span>${ft0(R.fenceFt)} ${esc(MAT[q.fence.material].short)}</span></div><p class="note">Questions? Call or text 704-864-7173.</p><button class="btn pri" type="button" id="custnew">Start another quote</button></div>`;
  return`<h1>Your estimate</h1><p class="lede">Based on what you drew. Parker-D checks every plan and confirms the final price the same business day.</p>
  <div class="card"><div class="slab" style="font-size:56px;color:var(--green)">${money(R.price)}</div><div class="note">${ft0(R.fenceFt)} of ${R.h}' ${esc(MAT[q.fence.material].short)} · ${R.gates} gate${R.gates===1?'':'s'} · installed, concrete-set posts</div>${q.mapImg?`<div class="fig"><img src="${q.mapImg}" alt="Your fence plan on the map"></div>`:''}</div>
@@ -624,34 +637,37 @@ function layoutSVG(W,H){const kind=MAT[q.fence.material].kind;const sol=q.gates.
     else{const r=Math.min(2*half,H*.55);o+=`<path d="M${a} ${yy} L${a} ${yy-r}" stroke="#a8743f" stroke-width="2.5"/><path d="M${a} ${yy-r} A${r} ${r} 0 0 1 ${a+r} ${yy}" fill="none" stroke="#a8743f" stroke-dasharray="4 4"/>`}
     o+=`<circle cx="${a}" cy="${yy}" r="6" fill="#a8743f"/><circle cx="${b}" cy="${yy}" r="6" fill="#a8743f"/><text x="${cx}" y="${yy+24}" text-anchor="middle" font-size="14" font-weight="700" fill="#17211b">${esc(ft(sp.w))} ${sp.dbl?'double':sp.shared?'shared leaf':'single'}</text>`});
   return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gate layout" font-family="Public Sans, sans-serif">${o}</svg>`}
-function paper(live){const R=calc(q,q.fence.material),U=calc(q,q.upgrade),c=q.customer,dep=PB.deposit;const canPay=live&&q.origin!=='self'||live&&['approved','sent','signed','paid'].includes(q.status);
-  const opt=(i,mk,r)=>`<label class="opt ${q.choice===i?'sel':''}"><input type="radio" name="choice" value="${i}" ${q.choice===i?'checked':''} ${live?'':'disabled'} style="width:18px;height:18px;min-height:0;margin:0 8px 0 0">Option ${i} · ${esc(MAT[mk].name)}<div class="slab">${money(r.price)}</div><div class="small">${money(r.price*dep/100)} deposit · ${money(r.price*(1-dep/100))} at completion</div></label>`;
+function paper(live){const R=calc(q,q.fence.material),O2=syncUp(),U=O2&&O2.R,c=q.customer,dep=PB.deposit;const canPay=live&&mode==='office';
+  const opt=(i,lbl,r)=>`<label class="opt ${q.choice===i?'sel':''}"><input type="radio" name="choice" value="${i}" ${q.choice===i?'checked':''} ${live?'':'disabled'} style="width:18px;height:18px;min-height:0;margin:0 8px 0 0">Option ${i} · ${esc(lbl)}<div class="slab">${money(r.price)}</div><div class="small">${money(r.price*dep/100)} deposit · ${money(r.price*(1-dep/100))} at completion</div></label>`;
   const ch=q.choice===2?U:R;
   return`<div class="ph"><img src="${LOGO_W}" alt="Parker-D Fence Co."><div class="addr">526 N. Broad St., Gastonia, NC 28054<br>704-864-7173 · parkerdfence.com</div></div><div class="ptrim"></div>
   <div class="pb"><h2>Project proposal</h2><div class="small">${esc(q.number)} · ${esc(q.date)} · valid 30 days</div>
   <h4>Prepared for</h4><div class="two"><div><b>${esc(c.name||'Customer')}</b>${c.attn?`<br>Attn: ${esc(c.attn)}`:''}<br>${esc(c.address)}${c.city?`<br>${esc(c.city)}`:''}</div><div>${esc(c.phone)}${c.email?`<br>${esc(c.email)}`:''}<br>${esc(c.type)} project</div></div>
   <h4>Scope of work</h4><ul>${scope(R,q.fence.material).map(s=>`<li>${esc(s)}</li>`).join('')}</ul>
   ${q.mapImg?`<h4>Fence plan</h4><div class="fig"><img src="${q.mapImg}" alt="Fence plan drawn on the property map"></div><p class="small">Measured on ${q.map.mode==='geo'?'satellite imagery and NC OneMap county parcel lines':q.map.mode==='image'?'the county GIS map':'the property map'}. Yellow: lot lines. Green: new fence. Orange: gates.</p>`:layoutSVG(680,200)?`<h4>Gate layout</h4><div class="fig">${layoutSVG(680,200)}</div>`:''}
-  <h4>Your options</h4><div class="opts">${opt(1,q.fence.material,R)}${opt(2,q.upgrade,U)}</div>
+  <h4>Your options</h4><div class="opts">${opt(1,o1name(),R)}${O2?opt(2,o2name(O2),U):''}</div>
   <p class="small">${dep}% deposit due when signed; balance due on completion. A 3% convenience fee applies to card payments. Cash, check or card accepted; financing available.</p>
   <h4>Terms</h4><ul class="small">${TERMS.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>
   <h4>Acceptance</h4><p class="small" style="margin-top:0">By signing, the customer accepts the scope, pricing and terms above for the option selected and authorizes Parker-D Fence Co. to proceed.</p>
   ${live?`<canvas class="sig" id="sig" aria-label="Signature pad"></canvas><div class="row" style="margin-top:8px"><label style="flex:1">Printed name<input id="f-signer" data-k="signer" value="${esc(q.signer)}"></label><button class="btn" type="button" id="sigclear" style="margin-top:22px">Clear signature</button></div>
-   ${canPay?`<div class="row" style="margin-top:16px">${q.paid?`<span class="chip" style="font-size:16px">Deposit of ${money(q.paid)} paid · ${esc(q.paidAt||'')}</span>`:`<button class="btn pri" type="button" id="paydep" style="min-height:52px;font-size:18px">Pay ${money(ch.price*dep/100)} deposit</button><span class="small">Apple Pay, Google Pay or card</span>`}</div>`:''}`:''}
+   ${canPay?`<div class="row" style="margin-top:16px">${q.paid?`<span class="chip" style="font-size:16px">Deposit of ${money(q.paid)} received · ${esc(q.paidMethod||'')} · ${esc(q.paidAt||'')}</span><button class="btn sm" type="button" id="paydep">Edit</button>`:`<button class="btn pri" type="button" id="paydep" style="min-height:52px;font-size:18px">Record deposit received</button>`}</div>`:''}`:''}
   </div>`}
-function renderTicket(){const R=calc(q,q.fence.material),U=calc(q,q.upgrade);
+function renderTicket(){const R=calc(q,q.fence.material),O2=syncUp(),U=O2&&O2.R;const showC=ownerView&&(step!=='proposal'||peek);
   if(mode==='cust'){$('#ticket').innerHTML=`<div class="lbl">Your estimate · ${esc(MAT[q.fence.material].name)}, ${R.h}'</div><div class="tot">${money(R.price)}</div><div class="kv"><span>Fence</span><span>${ft0(R.fenceFt)}</span><span>Gates</span><span>${R.gates}</span><span>Corners</span><span>${R.corners}</span></div><p class="note">Includes posts set in concrete, all hardware and installation. Parker-D confirms the final price the same business day.</p>${q.mapImg?`<div class="fig"><img src="${q.mapImg}" alt="Your plan"></div>`:''}`;$('#bartot').textContent=money(R.price);$('#barlbl').textContent='Your estimate';return}
   const groups={};R.lines.forEach(l=>(groups[l.grp]=groups[l.grp]||[]).push(l));
-  $('#ticket').innerHTML=`<div class="lbl">Option 1 · ${esc(MAT[q.fence.material].name)}, ${R.h}'</div><div class="tot">${money(R.price)}</div>
-   <div class="kv"><span>Option 2 · ${esc(MAT[q.upgrade].name)}</span><span>${money(U.price)}</span><span>Deposit ${PB.deposit}%</span><span>${money(R.price*PB.deposit/100)}</span></div>
-   ${ownerView?`<div class="owner kv" style="margin:0"><span>Materials</span><span>${money(R.mat)}</span><span>Labor</span><span>${money(R.labor)}</span><span>Cost</span><span>${money(R.cost)}</span><span>Margin</span><span>${(R.margin*100).toFixed(1)}%</span></div>`:''}
-   <label class="check"><input type="checkbox" id="ownerv" ${ownerView?'':'checked'}>Customer is looking (hide costs)</label>
+  $('#ticket').innerHTML=`<div class="row" style="justify-content:space-between;align-items:flex-start"><div class="lbl">Option 1 · ${esc(o1name())}</div><button class="btn sm" type="button" id="costbtn" aria-pressed="${!showC}">${showC?'Hide costs':'Show costs'}</button></div><div class="tot">${money(R.price)}</div>
+   <div class="kv">${O2?`<span>Option 2 · ${esc(o2name(O2))}</span><span>${money(U.price)}</span>`:''}<span>Deposit ${PB.deposit}%</span><span>${money(R.price*PB.deposit/100)}</span></div>
+   ${showC?`<div class="owner kv" style="margin:0"><span>Materials</span><span>${money(R.mat)}</span><span>Labor</span><span>${money(R.labor)}</span><span>Cost</span><span>${money(R.cost)}</span><span>Margin</span><span>${(R.margin*100).toFixed(1)}%</span></div>`:step==='proposal'&&ownerView?'<p class="note" style="margin:0 0 8px">Costs stay hidden on the proposal screen.</p>':''}
    <div class="chips"><span class="chip">${ft0(R.fenceFt)} fence</span><span class="chip">${R.corners} corners</span><span class="chip">${R.gates} gates</span><span class="chip">${R.conc} bags concrete</span></div>
-   <details ${innerWidth>900?'open':''} style="margin-top:8px"><summary>Material takeoff · ${R.lines.filter(l=>l.grp!=='Labor').length} items</summary><table class="take">${Object.entries(groups).map(([g,ls])=>`<tr class="g"><td colspan="${ownerView?3:2}">${esc(g)}</td></tr>`+ls.map(l=>`<tr><td>${esc(l.item)}</td><td class="q">${(Math.round(l.qty*10)/10).toLocaleString()} ${esc(l.unit)}</td>${ownerView?`<td class="m">${money(l.total)}</td>`:''}</tr>`).join('')).join('')}</table></details>`;
+   <details ${innerWidth>900?'open':''} style="margin-top:8px"><summary>Material takeoff · ${R.lines.filter(l=>l.grp!=='Labor').length} items</summary><table class="take">${Object.entries(groups).map(([g,ls])=>`<tr class="g"><td colspan="${showC?3:2}">${esc(g)}</td></tr>`+ls.map(l=>`<tr><td>${esc(l.item)}</td><td class="q">${(Math.round(l.qty*10)/10).toLocaleString()} ${esc(l.unit)}</td>${showC?`<td class="m">${money(l.total)}</td>`:''}</tr>`).join('')).join('')}</table></details>`;
   $('#bartot').textContent=money(R.price);$('#barlbl').textContent='Job total';const mkn=$('#mkn');if(mkn)mkn.textContent=`Gross margin ${(R.margin*100).toFixed(1)}% · ${money(R.price-R.cost)} over cost`}
-function render(){if(!steps().some(s=>s[0]===step))step=steps()[0][0];renderHead();renderRail();$('#main').innerHTML=V[step]();renderTicket();
+const FLOW={office:['customer','map','fence','gates','price','proposal'],cust:['map','style','estimate']};
+function stepNav(){const f=FLOW[mode],i=f.indexOf(step);if(i<0||(mode==='cust'&&custDone))return'';const nm=k=>(steps().find(x=>x[0]===k)||[,''])[1];
+  return`<div class="stepnav">${i>0?`<button class="btn" type="button" data-step="${f[i-1]}">Back</button>`:'<span></span>'}${i<f.length-1?`<button class="btn pri" type="button" data-step="${f[i+1]}">Next: ${esc(nm(f[i+1]))}</button>`:''}</div>`}
+function render(){if(!steps().some(s=>s[0]===step))step=steps()[0][0];if(step!==lastStep){peek=false;lastStep=step}syncUp();renderHead();renderRail();$('#main').innerHTML=V[step]()+stepNav();renderTicket();
+  if(step==='proposal'&&mode==='office'&&canShareFiles())setTimeout(()=>pdfReady().catch(()=>{}),300);
   if(step==='map'){MV.mount();renderBanner();renderCal();renderSel();renderLines()}else if(MV.ro){MV.ro.disconnect();MV.ro=null;MV.cv=null}
-  if(step==='proposal'){sigInit();if(navigator.canShare){try{if(navigator.canShare({files:[new File([new Uint8Array(1)],'x.pdf',{type:'application/pdf'})]}))$('#share').hidden=false}catch(e){}}}}
+  if(step==='proposal')sigInit()}
 
 /* ---------- signature ---------- */
 function sigInit(){const cv=$('#sig');if(!cv)return;const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;cv.width=r.width*dpr;cv.height=r.height*dpr;const x=cv.getContext('2d');x.scale(dpr,dpr);x.lineWidth=2.4;x.lineCap='round';x.strokeStyle='#17211b';
@@ -662,22 +678,30 @@ function sigInit(){const cv=$('#sig');if(!cv)return;const r=cv.getBoundingClient
   cv.onpointerup=()=>{if(!down)return;down=false;q.signature=cv.toDataURL('image/png');setStatus('signed');saveSoon()}}
 
 /* ---------- email / text ---------- */
-function msgs(){const R=calc(q,q.fence.material),U=calc(q,q.upgrade),c=q.customer,first=(c.attn||c.name||'').split(/[ &/]/)[0]||'there';const link=SET.link+q.number;const where=[c.address,c.city].filter(Boolean).join(', ');
+function msgs(){const R=calc(q,q.fence.material),O2=syncUp(),U=O2&&O2.R,c=q.customer,first=(c.attn||c.name||'').split(/[ &/]/)[0]||'there';const where=[c.address,c.city].filter(Boolean).join(', ');
   const what=R.fenceFt>0?`${ft0(R.fenceFt)} of ${R.h}' ${MAT[q.fence.material].short} fence${R.gates?` with ${R.gates} gate${R.gates>1?'s':''}`:''}`:`${R.gates} gate${R.gates>1?'s':''}`;
   return{subject:`Your Parker-D Fence proposal ${q.number}: ${what}`,
-   body:`Hi ${first},\n\nThanks for the chance to quote your fence${where?' at '+where:''}. Your proposal is attached: ${what}, measured on the county map.\n\nOption 1, ${MAT[q.fence.material].name}: ${money(R.price)}\nOption 2, ${MAT[q.upgrade].name}: ${money(U.price)}\n\nA ${PB.deposit}% deposit holds your spot on the schedule; the balance is due when the job is done. You can pick an option, sign and pay the deposit online here:\n${link}\n\nThe proposal is good for 30 days. Call or text with any questions.\n\n${SET.rep}\nParker-D Fence Co. · 704-864-7173`,
-   sms:`Parker-D Fence: your proposal ${q.number} is ready. ${what}: Option 1 ${money(R.price)}, Option 2 ${money(U.price)}. Review, sign and pay the deposit: ${link}  Questions? 704-864-7173`}}
-function compose(kind){const M=msgs(),c=q.customer,box=$('#compose');const to=kind==='email'?c.email:c.phone;
-  if(!to){toast(kind==='email'?'Add the customer email first':'Add the customer mobile number first');$(kind==='email'?'#f-customer-email':'#f-customer-phone').focus();return}
-  const href=kind==='email'?`mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(M.subject)}&body=${encodeURIComponent(M.body)}`:`sms:${encodeURIComponent(to.replace(/[^\d+]/g,''))}?&body=${encodeURIComponent(M.sms)}`;
-  box.innerHTML=`<div class="mail" style="margin-top:14px"><div class="h"><b>To:</b> ${esc(to)}${kind==='email'?`<br><b>Subject:</b> ${esc(M.subject)}<br><b>Attach:</b> Parker-D-Proposal-${esc(q.number)}.pdf`:''}</div><textarea id="msgbody" aria-label="Message">${esc(kind==='email'?M.body:M.sms)}</textarea></div>
-   <div class="row" style="margin-top:10px"><a class="btn pri" id="openapp" href="${esc(href)}" target="_blank" rel="noopener">${kind==='email'?'Open in Mail':'Open in Messages'}</a><button class="btn" type="button" id="copymsg">Copy message</button>${kind==='email'?'<button class="btn" type="button" id="pdf2">Download PDF to attach</button>':''}</div>
-   <p class="small">${kind==='email'?'Mail opens with the message filled in; add the downloaded PDF and press Send. On the hosted iPad app, Share PDF opens Mail or Messages with the PDF already attached.':'Messages opens with the text filled in. The link opens the proposal, where they sign and pay.'} The link is a placeholder until the proposal pages are hosted.</p>`;
-  q.lastMsg=kind;logEv('composed '+kind)}
+   body:`Hi ${first},\n\nThanks for the chance to quote your fence${where?' at '+where:''}. Your proposal is attached: ${what}, measured on the county map.\n\nOption 1, ${o1name()}: ${money(R.price)}${O2?`\nOption 2, ${o2name(O2)}: ${money(U.price)}`:''}\n\nTo go ahead, reply with the option you'd like or call 704-864-7173. A ${PB.deposit}% deposit holds your spot on the schedule; the balance is due when the job is done.\n\nThe proposal is good for 30 days. Call or text with any questions.\n\n${SET.rep}\nParker-D Fence Co. · 704-864-7173`,
+   sms:`Hi ${first}, this is ${SET.rep} with Parker-D Fence. Your proposal ${q.number} is attached: ${what}. Option 1 ${money(R.price)}${O2?`, Option 2 ${money(U.price)}`:''}. Reply here or call 704-864-7173 to go ahead.`}}
+let PDFC={key:'',blob:null,busy:null};
+const pdfKey=()=>[q.id,q.updatedAt||0,q.choice,PB.markup,PBU,q.signature?q.signature.length:0,(q.mapImg||'').length].join('|');
+async function pdfReady(){const k=pdfKey();if(PDFC.key===k&&PDFC.blob)return PDFC.blob;if(PDFC.busy&&PDFC.busyKey===k)return PDFC.busy;
+  PDFC.busyKey=k;PDFC.busy=pdfBlob().then(b=>{PDFC={key:k,blob:b,busy:null};return b});return PDFC.busy}
+const canShareFiles=()=>{try{return !!(navigator.canShare&&navigator.canShare({files:[new File([new Uint8Array(1)],'x.pdf',{type:'application/pdf'})]}))}catch(e){return false}};
+async function send(kind){const c=q.customer,to=kind==='email'?c.email:c.phone,M=msgs(),name=`Parker-D-Proposal-${q.number}.pdf`;
+  if(!to){toast(kind==='email'?'Add the customer email first':'Add the customer mobile number first');const f=$(kind==='email'?'#f-customer-email':'#f-customer-phone');if(f)f.focus();return}
+  const fresh=PDFC.key===pdfKey()&&PDFC.blob;
+  if(canShareFiles()){if(!fresh){toast('Getting the PDF ready…');await pdfReady();toast(`PDF ready. Tap ${kind==='email'?'Email':'Text'} proposal again.`);return}
+    try{navigator.clipboard&&navigator.clipboard.writeText(to).catch(()=>{})}catch(e){}
+    try{await navigator.share({files:[new File([PDFC.blob],name,{type:'application/pdf'})],title:M.subject,text:kind==='email'?M.body:M.sms});setStatus('sent');q.sentAt=new Date().toISOString();logEv('sent by '+kind);saveSoon();render()}
+    catch(e){if(e&&e.name==='NotAllowedError')toast(`Tap ${kind==='email'?'Email':'Text'} proposal again`);else if(e&&e.name!=='AbortError')toast('Could not open the share sheet')}
+    return}
+  await savePDF();const href=kind==='email'?`mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(M.subject)}&body=${encodeURIComponent(M.body)}`:`sms:${encodeURIComponent(to.replace(/[^\d+]/g,''))}?&body=${encodeURIComponent(M.sms)}`;
+  location.href=href;setStatus('sent');q.sentAt=new Date().toISOString();logEv('sent by '+kind);saveSoon();toast('PDF downloaded. Attach it to the message.')}
 
 /* ---------- PDF (pages drawn on canvas, packed as a PDF with JPEG pages) ---------- */
 function loadImg(src){return new Promise(r=>{if(!src)return r(null);const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src})}
-async function proposalPages(){const W=1275,H=1650,M=80;const pages=[];let cv,c,y;const R=calc(q,q.fence.material),U=calc(q,q.upgrade),cu=q.customer,dep=PB.deposit;
+async function proposalPages(){const W=1275,H=1650,M=80;const pages=[];let cv,c,y;const R=calc(q,q.fence.material),cu=q.customer,dep=PB.deposit;
   const logo=await loadImg(LOGO_W),map=await loadImg(q.mapImg),sig=await loadImg(q.signature);let svgImg=null;if(!q.mapImg&&layoutSVG(680,200)){svgImg=await loadImg('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(layoutSVG(680,200).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ')))}
   const SL='"Zilla Slab", Georgia, serif',SN='"Public Sans", Helvetica, Arial, sans-serif';
   const newPage=()=>{cv=document.createElement('canvas');cv.width=W;cv.height=H;c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,W,H);pages.push(cv);
@@ -692,8 +716,8 @@ async function proposalPages(){const W=1275,H=1650,M=80;const pages=[];let cv,c,
   head('Scope of work');scope(R,q.fence.material).forEach(s=>{need(34);c.fillStyle='#1f4d34';c.beginPath();c.arc(M+8,y-8,5,0,7);c.fill();wrap(s,M+28,W-2*M-28,`25px ${SN}`,34);y+=6});
   const pic=map||svgImg;if(pic){const iw=W-2*M,ih=Math.min(iw*(pic.height/pic.width),620);need(ih+110);head(map?'Fence plan':'Gate layout');const sc=Math.min(iw/pic.width,ih/pic.height);const dw=pic.width*sc,dh=pic.height*sc;c.drawImage(pic,M+(iw-dw)/2,y-10,dw,dh);c.strokeStyle='#d5ddd7';c.lineWidth=2;c.strokeRect(M+(iw-dw)/2,y-10,dw,dh);y+=dh+20;
     if(map)wrap(`Measured on ${q.map.mode==='geo'?'satellite imagery and NC OneMap county parcel lines':q.map.mode==='image'?'the county GIS map':'the property map'}. Yellow: lot lines. Green: new fence. Orange: gates.`,M,W-2*M,`21px ${SN}`,28,'#5a6a60')}
-  need(300);head('Your options');const bw=(W-2*M-30)/2;[[1,q.fence.material,R],[2,q.upgrade,U]].forEach(([i,mk,r],k)=>{const x=M+k*(bw+30);const on=q.choice===i;c.fillStyle=on?'#e4eee7':'#fff';c.strokeStyle=on?'#1f4d34':'#d5ddd7';c.lineWidth=on?4:2;c.fillRect(x,y-10,bw,190);c.strokeRect(x,y-10,bw,190);
-    c.fillStyle='#17211b';c.font=`600 24px ${SN}`;c.fillText(`Option ${i} · ${MAT[mk].name}`,x+22,y+30);c.font=`700 64px ${SL}`;c.fillStyle='#1f4d34';c.fillText(money(r.price),x+22,y+105);c.font=`21px ${SN}`;c.fillStyle='#5a6a60';c.fillText(`${money(r.price*dep/100)} deposit · ${money(r.price*(1-dep/100))} at completion`,x+22,y+150)});y+=210;
+  need(300);head('Your options');const bw=(W-2*M-30)/2;const O2p=syncUp();[[1,o1name(),R]].concat(O2p?[[2,o2name(O2p),O2p.R]]:[]).forEach(([i,lbl,r],k)=>{const x=M+k*(bw+30);const on=q.choice===i;c.fillStyle=on?'#e4eee7':'#fff';c.strokeStyle=on?'#1f4d34':'#d5ddd7';c.lineWidth=on?4:2;c.fillRect(x,y-10,bw,190);c.strokeRect(x,y-10,bw,190);
+    c.fillStyle='#17211b';c.font=`600 24px ${SN}`;c.fillText(`Option ${i} · ${lbl}`,x+22,y+30);c.font=`700 64px ${SL}`;c.fillStyle='#1f4d34';c.fillText(money(r.price),x+22,y+105);c.font=`21px ${SN}`;c.fillStyle='#5a6a60';c.fillText(`${money(r.price*dep/100)} deposit · ${money(r.price*(1-dep/100))} at completion`,x+22,y+150)});y+=210;
   wrap(`${dep}% deposit due when signed; balance due on completion. A 3% convenience fee applies to card payments. Cash, check or card accepted; financing available.`,M,W-2*M,`22px ${SN}`,30,'#5a6a60');
   head('Terms');TERMS.forEach(t=>{wrap('• '+t,M,W-2*M,`21px ${SN}`,29,'#3b463f');y+=4});
   need(260);head('Acceptance');wrap('By signing, the customer accepts the scope, pricing and terms above for the option selected and authorizes Parker-D Fence Co. to proceed.',M,W-2*M,`22px ${SN}`,30,'#3b463f');y+=40;
@@ -713,16 +737,16 @@ async function pdfBlob(){if(!q.mapImg&&(q.map.lines||[]).length)await captureMap
 async function savePDF(){const name=`Parker-D-Proposal-${q.number}.pdf`;try{const b=await pdfBlob();
   if(DL){try{await DL.save({filename:name,data:b});toast('PDF saved');return}catch(e){if(e&&e.code==='declined'){toast('Download cancelled');return}}}
   const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();toast('PDF ready')}catch(e){toast('Could not build the PDF here')}}
-async function sharePDF(){try{const b=await pdfBlob();const f=new File([b],`Parker-D-Proposal-${q.number}.pdf`,{type:'application/pdf'});const M=msgs();await navigator.share({files:[f],title:M.subject,text:M.body});setStatus('sent');logEv('shared pdf');saveSoon();render()}catch(e){if(e&&e.name!=='AbortError')toast('Sharing is not available here')}}
 
-/* ---------- deposit checkout (demo) ---------- */
-function payModal(){const R=calc(q,q.choice===2?q.upgrade:q.fence.material),dep=Math.round(R.price*PB.deposit/100),fee=Math.round(dep*0.03);
-  $('#modal').innerHTML=`<div class="modal" id="mbg"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="payt"><div class="row" style="justify-content:space-between"><h3 id="payt" class="slab" style="font-size:24px">Deposit for ${esc(q.number)}</h3><button class="x" type="button" id="payx" aria-label="Close">×</button></div>
-   <div class="kv"><span>Option ${q.choice} · ${esc(MAT[q.choice===2?q.upgrade:q.fence.material].name)}</span><span>${money(R.price)}</span><span>Deposit ${PB.deposit}%</span><span>${money(dep)}</span><span>Card convenience fee 3%</span><span>${money(fee)}</span><span><b>Charged today</b></span><span><b>${money(dep+fee)}</b></span></div>
-   <button class="paybtn" type="button" id="paywallet">Pay with phone wallet</button><div class="small" style="text-align:center;margin:8px 0">or</div><button class="btn" type="button" id="paycard" style="width:100%">Pay by card</button>
-   <p class="small" style="margin-bottom:0">Demo only: no card is charged. In the live app this button opens a secure Stripe Checkout page, which shows Apple Pay and Google Pay automatically and emails a receipt. Stripe charges 2.9% + 30¢ per card payment and has no monthly fee.</p></div></div>`;
+/* ---------- deposit received ---------- */
+function payModal(){const o=syncUp(),R=q.choice===2&&o?o.R:calc(q,q.fence.material),dep=Math.round(R.price*PB.deposit/100);
+  $('#modal').innerHTML=`<div class="modal" id="mbg"><form class="sheet" id="payform"><div class="row" style="justify-content:space-between"><h3 class="slab" style="font-size:24px">Deposit received</h3><button class="x" type="button" id="payx" aria-label="Close">×</button></div>
+   <p class="note" style="margin-top:0">Option ${q.choice} · ${money(R.price)}. ${PB.deposit}% deposit is ${money(dep)}${' '}(${money(dep*1.03)} with the 3% card fee).</p>
+   <div class="grid"><label>Amount received<input id="payamt" type="number" min="0" step="0.01" value="${esc(q.paid||dep)}"></label><label>Paid by<select id="paymeth">${['Check','Cash','Card','Bank transfer'].map(m=>`<option ${q.paidMethod===m?'selected':''}>${m}</option>`).join('')}</select></label><label>Date<input id="paydate" type="date" value="${esc(q.paidDate||today())}"></label><label>Check or reference #<input id="payref" value="${esc(q.paidRef||'')}"></label></div>
+   <div class="row" style="margin-top:14px"><button class="btn pri" type="submit">Save deposit</button>${q.paid?'<button class="btn" type="button" id="payclear" style="color:var(--red);border-color:var(--red)">Remove</button>':''}</div></form></div>`;
   const close=()=>$('#modal').innerHTML='';$('#payx').onclick=close;$('#mbg').onclick=e=>{if(e.target.id==='mbg')close()};
-  const pay=()=>{q.paid=dep;q.paidAt=new Date().toLocaleDateString('en-US');setStatus('paid');logEv('deposit paid (demo)');saveSoon();close();render();toast('Deposit recorded. Job is ready to schedule.')};$('#paywallet').onclick=pay;$('#paycard').onclick=pay}
+  $('#payform').onsubmit=e=>{e.preventDefault();const a=+$('#payamt').value;if(!(a>0)){toast('Enter the amount received');return}q.paid=a;q.paidMethod=$('#paymeth').value;q.paidDate=$('#paydate').value;q.paidRef=$('#payref').value.trim();q.paidAt=new Date(q.paidDate+'T12:00').toLocaleDateString('en-US');setStatus('paid');logEv('deposit recorded');saveSoon();close();render();toast('Deposit recorded. Ready to schedule.')};
+  const pc=$('#payclear');if(pc)pc.onclick=()=>{q.paid=0;q.paidMethod='';q.paidAt='';if(q.status==='paid')q.status=q.signature?'signed':'sent';saveSoon();close();render()}}
 
 /* ---------- quick entry ---------- */
 function localParse(t){t=t.toLowerCase();const o={};
@@ -743,7 +767,7 @@ Rules: chain link with no color means cl_galv. If only total footage and a numbe
 Notes: """${t}"""`,{modelTier:'quick'});n=applyParsed(v)}catch(e){n=applyParsed(localParse(t))}}else n=applyParsed(localParse(t));
   const m2=n?`Filled ${n} field group${n>1?'s':''}. Check the runs below.`:'Nothing recognized. Try "180 ft 6\' wood, 2 corners, 4\' walk gate".';saveSoon();render();const nl=$('#nl');if(nl)nl.value=t;const mm=$('#nlmsg');if(mm)mm.textContent=m2}
 
-function plainText(){const R=calc(q,q.fence.material),U=calc(q,q.upgrade),c=q.customer;return`Parker-D Fence Co. · Proposal ${q.number} (${q.date})\n${c.name}${c.attn?' · Attn: '+c.attn:''}\n${c.address} ${c.city}\n\nScope:\n${scope(R,q.fence.material).map(s=>'• '+s).join('\n')}\n\nOption 1, ${MAT[q.fence.material].name}: ${money(R.price)}\nOption 2, ${MAT[q.upgrade].name}: ${money(U.price)}\n${PB.deposit}% deposit due when signed, balance on completion. 3% fee on card payments. Valid 30 days.\n\nQuestions: 704-864-7173`}
+function plainText(){const R=calc(q,q.fence.material),O2=syncUp(),c=q.customer;return`Parker-D Fence Co. · Proposal ${q.number} (${q.date})\n${c.name}${c.attn?' · Attn: '+c.attn:''}\n${c.address} ${c.city}\n\nScope:\n${scope(R,q.fence.material).map(s=>'• '+s).join('\n')}\n\nOption 1, ${o1name()}: ${money(R.price)}${O2?`\nOption 2, ${o2name(O2)}: ${money(O2.R.price)}`:''}\n${PB.deposit}% deposit due when signed, balance on completion. 3% fee on card payments. Valid 30 days.\n\nQuestions: 704-864-7173`}
 
 /* ---------- events ---------- */
 document.addEventListener('input',e=>{const t=e.target;
@@ -757,8 +781,8 @@ document.addEventListener('input',e=>{const t=e.target;
   if(t.dataset.set){SET[t.dataset.set]=t.value;store.set('pdq.set',SET);if(t.dataset.set==='esriKey')TILES.clear()}});
 document.addEventListener('change',e=>{const t=e.target;
   if(t.name==='choice'){q.choice=+t.value;saveSoon();render()}
-  if(t.id==='ownerv'){ownerView=!t.checked;renderTicket()}
-  if(t.dataset.run!=null||(/^gates\./.test(t.dataset.k||'')&&t.tagName==='INPUT'&&t.type!=='checkbox'&&step!=='map'))render();
+  if(t.dataset.run!=null){const el=$('#fchips');if(el)el.innerHTML=fchips()}
+  const gm=(t.dataset.k||'').match(/^gates\.(\d+)\./);if(gm&&t.tagName==='INPUT'&&t.type!=='checkbox'&&step==='gates'&&q.gates[+gm[1]]){const d=gdesc(+gm[1]),h=$('#ghead-'+gm[1]),n=$('#gnote-'+gm[1]);if(h)h.textContent=d.head;if(n)n.textContent=d.note}
   if(t.id==='gisup'&&t.files&&t.files[0]){const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,2200/Math.max(im.width,im.height));const cv=document.createElement('canvas');cv.width=Math.round(im.width*s);cv.height=Math.round(im.height*s);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
     MV.snap();q.map={...q.map,mode:'image',image:cv.toDataURL('image/jpeg',.88),ftPerPx:0,lines:[],parcels:[],view:null};q.gates=q.gates.filter(g=>g.line==null);MV.reset();MV.tool='cal';q.mapImg='';saveSoon();render();toast('Screenshot added. Now set the scale.')};im.src=fr.result};fr.readAsDataURL(t.files[0])}
   if(t.id==='restore'&&t.files&&t.files[0]){const fr=new FileReader();fr.onload=()=>{try{const o=JSON.parse(fr.result);if(o.app!=='parkerd-quotes'||!Array.isArray(o.quotes))throw 0;const have=new Set(quotes.map(x=>x.id));let n=0;o.quotes.forEach(x=>{if(x&&x.id&&x.map&&x.fence){const i=quotes.findIndex(y=>y.id===x.id);if(i>=0)quotes[i]=x;else{quotes.push(x);n++}}});
@@ -789,16 +813,18 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(b.id==='mic'&&DICT){if(b._on){try{await DICT.stop()}catch(err){}return}DICT.start().catch(()=>toast('Dictation unavailable'))}
   if(b.id==='sigclear'){q.signature='';const c=$('#sig');if(c)c._used=0;sigInit();saveSoon()}
   if(b.id==='copy'){try{await navigator.clipboard.writeText(plainText());toast('Proposal text copied')}catch(err){toast('Copy was blocked here')}}
-  if(b.id==='copymsg'){try{await navigator.clipboard.writeText($('#msgbody').value);setStatus('sent');saveSoon();toast('Message copied')}catch(err){toast('Copy was blocked here; select the text instead')}}
-  if(b.id==='mkemail')compose('email');if(b.id==='mktext')compose('text');
-  if(b.id==='pdf'||b.id==='pdf2')savePDF();if(b.id==='share')sharePDF();
+  if(b.id==='sendemail')send('email');if(b.id==='sendtext')send('text');
+  if(b.id==='pdf')savePDF();
+  if(b.id==='costbtn'){if(step==='proposal'&&ownerView)peek=!peek;else{ownerView=!ownerView;peek=false;store.set('pdq.costs',ownerView)}renderTicket();return}
   if(b.id==='paydep')payModal();
-  if(b.id==='approve'||b.dataset.approve){if(b.dataset.approve){persist();load(b.dataset.approve)}q.status='approved';q.origin='self';logEv('approved');if(!q.mapImg)await captureMap();q.updatedAt=Date.now();persist();pushSoon();step='proposal';render();toast('Approved. Send it with the email or text button.');return}
+  if(b.id==='approve'||b.dataset.approve){if(b.dataset.approve){persist();load(b.dataset.approve)}q.status='approved';q.origin='self';logEv('approved');if(!q.mapImg)await captureMap();q.updatedAt=Date.now();persist();pushSoon();step='proposal';render();toast('Approved. Send it from here.');return}
   if(b.dataset.review){persist();load(b.dataset.review);step='map';render();return}
   if(b.id==='submitq'){const c=q.customer;if(!c.name||!(c.phone||c.email)){toast('Add your name and a phone or email');return}if(!(q.map.lines||[]).length){toast('Draw your fence on the map first');step='map';render();return}
     if(!q.mapImg)await captureMap();
+    if(!API.ok&&HOSTED){b.disabled=true;b.textContent='Sending…';await ping()}
     if(API.ok){b.disabled=true;b.textContent='Sending…';try{const r=await call('/api/requests',{method:'POST',body:JSON.stringify(q)});q.number=r.number;q.status='submitted';const i=quotes.findIndex(x=>x.id===q.id);if(i>=0)quotes.splice(i,1);store.set('pdq2.quotes',quotes);custDone=true;render()}
       catch(err){b.disabled=false;b.textContent='Send my plan for approval';toast(err.message==='need_contact'?'Add your name and a phone or email':err.message==='need_drawing'?'Draw your fence on the map first':'Could not send right now. Please call 704-864-7173.')}return}
+    if(HOSTED){b.disabled=false;b.textContent='Send my plan for approval';toast('Could not send right now. Check your connection, or call 704-864-7173.');return}
     q.status='submitted';q.submittedAt=new Date().toISOString();q.updatedAt=Date.now();logEv('submitted from website');persist();custDone=true;render();return}
   if(b.id==='custnew'){custDone=false;q=custBlank();MV.reset();step='map';render();return}
   if(b.id==='backup'){persist();const data=JSON.stringify({app:'parkerd-quotes',v:2,at:new Date().toISOString(),quotes,PB,SET:Object.assign({},SET,{esriKey:''})});const name=`parkerd-backup-${today()}.json`;
@@ -808,18 +834,19 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(b.id==='pinskip'){$('#modal').innerHTML='';return}
   if(b.id==='delq'){if(!b._armed){b._armed=1;b.textContent='Tap again to delete for good';setTimeout(()=>{b._armed=0;b.textContent='Delete this quote'},4000);return}
     const id=q.id,wasSample=q.sample;quotes=quotes.filter(x=>x.id!==id);store.set('pdq2.quotes',quotes);if(API.authed&&!wasSample){try{await call('/api/quotes/'+encodeURIComponent(id),{method:'DELETE'})}catch(err){toast('Deleted here; will retry sync later')}}
-    if(!quotes.length)seed();load((quotes.find(x=>x.origin!=='self')||quotes[0]).id);step='customer';render();toast('Quote deleted');return}
-  if(b.id==='pbreset'){PB=Object.assign({},PB_DEFAULT);store.set('pdq.pb',PB);PBU=Date.now();store.set('pdq.pbu',PBU);pushSoon();render();toast('Sample prices restored')}
-  if(b.id==='wipe'){quotes=[];store.set('pdq2.quotes',[]);API.since=0;store.set('pdq.since',0);seed();sync();load(quotes[0].id);step='map';render();toast('Demo quotes reset')}});
+    if(!quotes.length&&!HOSTED)seed();q=blank('office');MV.reset();step='customer';render();toast('Quote deleted');return}
+  if(b.id==='pbreset'){PB=Object.assign({},PB_DEFAULT);store.set('pdq.pb',PB);PBU=Date.now();store.set('pdq.pbu',PBU);pushSoon();render();toast('Starting prices restored')}
+  if(b.id==='wipe'){quotes=[];store.set('pdq2.quotes',[]);API.since=0;store.set('pdq.since',0);if(!HOSTED)seed();q=blank('office');MV.reset();step='customer';render();sync();toast('This device was cleared')}});
 addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(()=>{if(step==='proposal')sigInit()},200)});
 addEventListener('keydown',e=>{if(step!=='map'||/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;if((e.key==='z'&&(e.metaKey||e.ctrlKey)))undo();if(e.key==='Escape'){MV.cur=null;MV.sel=null;MV.selGate=null;MV.draw();renderSel()}if((e.key==='Delete'||e.key==='Backspace')&&MV.sel)delVertex()});
 
 /* ---------- boot ---------- */
 function seed(){const a=sampleYard();quotes.push(a);const c=sampleCharter();c.number=a.number.replace(/\d+$/,'002');c.id+='c';quotes.push(c);const r=sampleRequest();r.number=a.number.replace(/\d+$/,'003');r.id+='r';quotes.push(r);store.set('pdq2.quotes',quotes)}
-if(!quotes.length)seed();try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+if(HOSTED){const n=quotes.length;quotes=quotes.filter(x=>!x.sample);if(quotes.length!==n)store.set('pdq2.quotes',quotes)}else if(!quotes.length)seed();try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 if(LOCK)mode='cust';
-{const last=store.get('pdq2.last.'+mode,null);if(mode==='cust'){const f=quotes.find(x=>x.id===last&&x.origin==='self'&&x.status==='draft');if(f)load(f.id);else{q=custBlank()}}else load(last&&quotes.find(x=>x.id===last)?last:quotes[0].id)}
-step='map';render();
+{const last=store.get('pdq2.last.'+mode,null);if(mode==='cust'){const f=quotes.find(x=>x.id===last&&x.origin==='self'&&x.status==='draft');if(f)load(f.id);else{q=custBlank()}step='map'}
+ else if(HOSTED){q=blank('office');MV.reset();step='customer'}else{load(last&&quotes.find(x=>x.id===last)?last:quotes[0].id);step='map'}}
+render();
 quotes.forEach(x=>{if(!x.mapImg&&(x.map.lines||[]).length){const keep=q;q=JSON.parse(JSON.stringify(x));captureMap();x.mapImg=q.mapImg;q=keep}});store.set('pdq2.quotes',quotes);{const f=quotes.find(x=>x.id===q.id);if(f&&f.mapImg&&!q.mapImg){q.mapImg=f.mapImg;renderTicket()}}
 if(window.claude&&window.claude.use){
   claude.use('sample').then(s=>{SAMPLE=s}).catch(()=>{});
