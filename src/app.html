@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parker-D Quote Builder</title>
+<meta name="theme-color" content="#1f4d34">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Parker-D Quotes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@600;700&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work tool for a 70-year-old family fence company; plain, sturdy, quick
+   IDEA the contractor's order pad over a county plat: green truck-door paint, oak trim, white ticket paper
+   PICTURE the satellite / GIS map with the fence drawn on it, every run measured, gates swinging
+   COLOUR hunter green field, white paper, oak trim accent, bright line-green for fence on imagery, brick red only for delete
+   TYPE Zilla Slab for titles and totals + Public Sans for forms
+   LAYOUT iPad: step rail | map or form | sticky ticket. 900px: tabs on top, ticket below. Phone: stacked, sticky total bar */
+:root{color-scheme:light;--green:#1f4d34;--green2:#2c6a48;--green3:#e4eee7;--ink:#17211b;--mute:#5a6a60;--line:#d5ddd7;--paper:#fff;--ground:#f2f4f1;--oak:#a8743f;--oak2:#7d5229;--red:#b3392b;--r:10px}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:var(--ground);color:var(--ink);font:16px/1.5 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.slab{font-family:"Zilla Slab",Georgia,serif;letter-spacing:-.01em;line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+input[type=radio],input[type=checkbox]{accent-color:var(--green)}
+.top{background:var(--green);color:#fff;display:flex;align-items:center;gap:14px;padding:10px max(16px,2vw);flex-wrap:wrap}
+.top img{height:46px;width:auto;display:block}
+.top .tt{display:flex;flex-direction:column}
+.top .tt b{font-family:"Zilla Slab",serif;font-size:22px;line-height:1}
+.top .tt span{font-size:13px;opacity:.85}
+.top .sp{flex:1}
+.top select,.top button{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:8px;min-height:44px;padding:0 12px;cursor:pointer}
+.top select option{color:#111}
+.seg{display:inline-flex;border:1px solid rgba(255,255,255,.45);border-radius:9px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent;font-weight:600}
+.seg button[aria-pressed=true]{background:#fff;color:var(--green)}
+.syncb{font-size:14px;font-weight:600}
+.syncb .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#9fd3ae}
+.syncb.warn .dot{background:#ffb347}
+.syncb.off .dot{background:#e8a097}
+.trim{height:10px;background:repeating-linear-gradient(90deg,var(--oak) 0 38px,#b5814b 38px 41px,var(--oak) 41px 90px,#94622f 90px 92px);border-bottom:2px solid var(--oak2)}
+.wrap{display:grid;grid-template-columns:210px minmax(0,1fr) 370px;min-height:calc(100% - 78px)}
+.wrap.cust{grid-template-columns:210px minmax(0,1fr) 330px}
+.rail{background:var(--green);color:#fff;padding:18px 12px;display:flex;flex-direction:column;gap:4px}
+.rail button{display:flex;align-items:center;gap:10px;background:none;border:0;color:#dfeadf;text-align:left;padding:10px 12px;border-radius:8px;min-height:44px;cursor:pointer;font-weight:600}
+.rail button .n{width:26px;height:26px;border-radius:50%;border:1.5px solid currentColor;display:grid;place-items:center;font-size:13px;flex:none}
+.rail button .badge{margin-left:auto;background:var(--oak);color:#fff;border-radius:99px;font-size:12px;padding:1px 8px}
+.rail button[aria-current=true]{background:#fff;color:var(--green)}
+.rail button:hover:not([aria-current=true]){background:rgba(255,255,255,.1)}
+.rail .truck{margin-top:auto;padding:12px 4px 0}
+.main{padding:24px clamp(16px,3vw,36px) 60px}
+.main h1{font-size:34px;margin-bottom:4px}
+.main .lede{color:var(--mute);margin:0 0 18px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:16px}
+.card h3{font-size:20px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 16px}
+label{display:block;font-size:14px;font-weight:600;color:var(--mute)}
+label>input,label>select,label>textarea{display:block;width:100%;margin-top:4px}
+input,select,textarea{font-size:16px;border:1.5px solid #c3cec6;border-radius:8px;padding:9px 11px;min-height:44px;background:#fff}
+textarea{min-height:88px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #7fb894;outline-offset:1px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;border:1.5px solid var(--green);background:#fff;color:var(--green);font-weight:700;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn.pri{background:var(--green);color:#fff}
+.btn.oak{background:var(--oak);border-color:var(--oak2);color:#fff}
+.btn.sm{min-height:38px;padding:0 12px;font-size:15px}
+.btn:hover{filter:brightness(1.06)}
+.btn[disabled]{opacity:.5;cursor:default}
+.x{background:none;border:0;color:var(--red);font-weight:700;min-width:44px;min-height:44px;cursor:pointer;font-size:20px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.runs{display:grid;gap:8px;margin:4px 0 12px}
+.run{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;align-items:center;background:var(--green3);border-radius:8px;padding:6px 6px 6px 12px}
+.run b{font-family:"Zilla Slab",serif;font-size:18px;color:var(--green);white-space:nowrap}
+.run .turn{font-size:13px;color:var(--mute);white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:14px;background:var(--green3);color:var(--green);border-radius:99px;padding:4px 10px;font-weight:600;white-space:nowrap}
+.chip.oak{background:#f6eadb;color:var(--oak2)}
+.chip.red{background:#f7e3df;color:var(--red)}
+.gate{border:1.5px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px;background:#fff}
+.gate.sel{border-color:var(--oak)}
+.gate .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.gate .head b{font-family:"Zilla Slab",serif;font-size:19px}
+.note{font-size:14px;color:var(--mute)}
+.check{display:flex;align-items:center;gap:10px;font-weight:600;color:var(--ink);min-height:44px}
+.check input{width:22px;height:22px;min-height:0;margin:0}
+.ticket{background:#fff;border-left:1px solid var(--line);padding:20px;position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto}
+.ticket .tot{font-family:"Zilla Slab",serif;font-size:52px;line-height:1;color:var(--green);white-space:nowrap}
+.ticket .lbl{font-size:14px;color:var(--mute);font-weight:600}
+.kv{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:15px;margin:12px 0}
+.kv span:nth-child(even){text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.owner{background:#fbf6ef;border:1px dashed #d7b68f;border-radius:8px;padding:8px 12px}
+.fig{border:1px solid var(--line);border-radius:8px;background:#fbfcfb;margin:12px 0;overflow:hidden}
+.fig svg,.fig img{display:block;width:100%;height:auto}
+.take{width:100%;border-collapse:collapse;font-size:14px}
+.take td{padding:5px 0;border-bottom:1px solid #edf1ee;vertical-align:top}
+.take td.q{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;padding-left:8px;font-weight:600}
+.take td.m{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;padding-left:8px;color:var(--mute)}
+.take tr.g td{font-weight:700;color:var(--green);padding-top:10px;border-bottom:1.5px solid var(--green3)}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.scroll{overflow-x:auto}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50;max-width:90vw}
+.toast.on{opacity:1}
+.bar{display:none}
+.range{display:flex;align-items:center;gap:12px}
+.range input{flex:1;padding:0;border:0;accent-color:var(--green)}
+.range b{font-family:"Zilla Slab",serif;font-size:24px;min-width:3.2em;text-align:right}
+.book{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px 16px}
+.book label{display:grid;grid-template-columns:1fr 96px;align-items:center;gap:8px;font-weight:500;color:var(--ink)}
+.book label input{margin:0;text-align:right}
+/* map */
+.src{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.src form{display:flex;gap:8px;flex:1 1 320px}
+.src form input{flex:1}
+.mapbox{position:relative;height:clamp(420px,66vh,780px);border-radius:var(--r);overflow:hidden;background:#cfd8d1;border:1px solid var(--line);touch-action:none;user-select:none;-webkit-user-select:none}
+.mapbox canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.mtools{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;pointer-events:none}
+.mtools>*{pointer-events:auto}
+.tool{display:inline-flex;background:#fff;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.25);overflow:hidden}
+.tool button{border:0;background:#fff;min-height:44px;min-width:44px;padding:0 12px;font-weight:700;color:var(--green);cursor:pointer;border-right:1px solid #e3e8e4}
+.tool button:last-child{border-right:0}
+.tool button[aria-pressed=true]{background:var(--green);color:#fff}
+.mhint{position:absolute;left:10px;bottom:10px;right:10px;display:flex;justify-content:space-between;gap:8px;align-items:flex-end;pointer-events:none;flex-wrap:wrap}
+.mhint>*{pointer-events:auto}
+.pill{background:rgba(23,33,27,.86);color:#fff;border-radius:10px;padding:8px 12px;font-size:14px;font-weight:600;max-width:100%}
+.pill b{font-family:"Zilla Slab",serif;font-size:22px}
+.banner{background:#fff7e8;border:1.5px solid #e4c48f;border-radius:var(--r);padding:12px 14px;margin-bottom:10px}
+.styles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.style{border:2px solid var(--line);border-radius:12px;padding:10px;cursor:pointer;background:#fff;text-align:left;font-weight:600}
+.style[aria-pressed=true]{border-color:var(--green);background:var(--green3)}
+.sw{height:70px;border-radius:8px;margin-bottom:8px}
+.sw.cl_galv{background:repeating-linear-gradient(45deg,transparent 0 7px,#a9b3b8 7px 9px),repeating-linear-gradient(-45deg,transparent 0 7px,#a9b3b8 7px 9px),#dfe9e2}
+.sw.cl_black{background:repeating-linear-gradient(45deg,transparent 0 7px,#202321 7px 9px),repeating-linear-gradient(-45deg,transparent 0 7px,#202321 7px 9px),#dfe9e2}
+.sw.wood{background:repeating-linear-gradient(90deg,#b98a5a 0 17px,#8a6238 17px 19px)}
+.sw.vinyl{background:repeating-linear-gradient(90deg,#fbfbf8 0 40px,#dcdcd6 40px 42px);border:1px solid #ddd}
+.sw.alum{background:repeating-linear-gradient(90deg,transparent 0 12px,#151716 12px 15px),linear-gradient(#151716 0 0) 0 8px/100% 4px no-repeat,linear-gradient(#151716 0 0) 0 58px/100% 4px no-repeat,#dfe9e2}
+.inbox{display:grid;gap:12px}
+.req{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
+.req b{font-family:"Zilla Slab",serif;font-size:20px}
+.steps{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 0}
+.steps span{font-size:13px;padding:3px 9px;border-radius:99px;background:#eef1ee;color:#7b877f;font-weight:600}
+.steps span.on{background:var(--green);color:#fff}
+.mail{border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.mail .h{background:#f6f8f6;padding:8px 12px;font-size:14px;border-bottom:1px solid var(--line)}
+.mail textarea{border:0;border-radius:0;width:100%;min-height:220px;font-size:15px}
+.modal{position:fixed;inset:0;background:rgba(10,20,14,.55);display:grid;place-items:center;z-index:40;padding:16px}
+.sheet{background:#fff;border-radius:16px;max-width:440px;width:100%;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.paybtn{width:100%;min-height:52px;border-radius:10px;border:0;background:#111;color:#fff;font-weight:700;font-size:18px;cursor:pointer}
+/* proposal paper */
+.paper{background:#fff;max-width:820px;margin:0 auto;border-radius:4px;box-shadow:0 1px 0 var(--line),0 8px 24px rgba(20,40,30,.08);overflow:hidden}
+.ph{background:var(--green);color:#fff;padding:22px 28px;display:flex;gap:18px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.ph img{height:64px}
+.ph .addr{font-size:14px;line-height:1.5;text-align:right}
+.ptrim{height:8px;background:var(--oak)}
+.pb{padding:24px 28px}
+.pb h2{font-size:30px;margin-bottom:2px}
+.pb h4{font:700 13px/1.2 "Public Sans",sans-serif;color:var(--green);margin:22px 0 8px;letter-spacing:.02em}
+.pb .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px 24px}
+.pb ul{margin:0;padding-left:20px}
+.pb li{margin:3px 0}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.opt{border:2px solid var(--line);border-radius:10px;padding:14px;cursor:pointer;display:block;color:var(--ink);font-weight:400}
+.opt.sel{border-color:var(--green);background:var(--green3)}
+.opt .slab{font-size:34px;color:var(--green)}
+.sig{border:1.5px dashed #9fb3a6;border-radius:8px;background:#fbfdfb;width:100%;height:150px;touch-action:none;display:block}
+.small{font-size:13px;color:var(--mute)}
+@media (max-width:1180px){.wrap,.wrap.cust{grid-template-columns:76px minmax(0,1fr) 330px}.rail button span.t{display:none}.rail button{justify-content:center;padding:10px 0;position:relative}.rail button .badge{position:absolute;top:2px;right:2px}.rail .truck{display:none}}
+@media (max-width:900px){.wrap,.wrap.cust{grid-template-columns:minmax(0,1fr)}.rail{flex-direction:row;overflow-x:auto;padding:8px 12px;position:sticky;top:0;z-index:5}.rail button span.t{display:inline}.rail button{flex:none;padding:8px 12px}.rail button .badge{position:static}.ticket{position:static;max-height:none;border-left:0;border-top:1px solid var(--line)}.bar{display:flex;position:sticky;bottom:0;background:var(--green);color:#fff;padding:10px 16px;justify-content:space-between;align-items:center;z-index:5}.bar b{font-family:"Zilla Slab",serif;font-size:26px}}
+@media (max-width:600px){.main h1{font-size:28px}.top img{height:38px}.ph .addr{text-align:left}.pb,.ph{padding:18px}.run{grid-template-columns:auto minmax(0,1fr) auto}.run .turn{display:none}.tool button{padding:0 9px}.mapbox{height:62vh}}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <img src="__LOGO_WHITE__" alt="Parker-D Fence Co., est. 1955">
+  <div class="tt"><b id="qnum">Quote</b><span id="qsub">Draft</span></div>
+  <div class="sp"></div>
+  <button type="button" id="syncbtn" class="syncb" hidden></button>
+  <div class="seg" role="group" aria-label="Who is using the app"><button type="button" id="m-office" aria-pressed="true">Parker-D office</button><button type="button" id="m-cust" aria-pressed="false">Customer self-quote</button></div>
+  <select id="open" aria-label="Open a saved quote"></select>
+  <button id="newq" type="button">+ New</button>
+</header>
+<div class="trim"></div>
+<div class="wrap" id="wrap">
+  <nav class="rail" id="rail" aria-label="Quote steps"></nav>
+  <main class="main" id="main"></main>
+  <aside class="ticket" id="ticket" aria-label="Job ticket"></aside>
+</div>
+<div class="bar" id="bar"><span id="barlbl">Job total</span><b id="bartot">$0</b></div>
+<div class="toast" id="toast" role="status"></div>
+<div id="modal"></div>
+
+<script>
+{
+const LOGO_W="__LOGO_WHITE__";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>'$'+Math.round(n).toLocaleString('en-US');
+const ft=n=>{n=+n||0;const f=Math.floor(n+1e-9),i=Math.round((n-f)*12);return i?(i===12?(f+1)+"'":f+"'"+i+'"'):f+"'"};
+const ft0=n=>Math.round(+n||0).toLocaleString('en-US')+"'";
+
+/* ---------- catalog ---------- */
+const MAT={
+  cl_galv:{name:'Chain link, galvanized',short:'galvanized chain link',kind:'cl',spacing:10,tint:1,heights:[4,5,6,7,8,10]},
+  cl_black:{name:'Chain link, black vinyl-coated',short:'black vinyl-coated chain link',kind:'cl',spacing:10,tint:1.38,heights:[4,5,6,7,8,10]},
+  wood:{name:'Wood privacy, PT pine',short:'pressure-treated pine privacy',kind:'wood',spacing:8,heights:[4,5,6,8]},
+  vinyl:{name:'Vinyl privacy, white',short:'white vinyl privacy',kind:'vinyl',spacing:8,heights:[4,5,6]},
+  alum:{name:'Aluminum ornamental, black',short:'black ornamental aluminum',kind:'alum',spacing:6,heights:[4,5,6]}
+};
+const BLURB={cl_galv:'Tough, see-through, lowest cost. Schools, dogs, back lots.',cl_black:'Chain link that disappears into the yard. Coated posts and mesh.',wood:'Full privacy. Dog-ear pine pickets, stains well.',vinyl:'Privacy with no painting or staining, ever.',alum:'Classic black picket look. Pools and front yards.'};
+const TERRAIN={flat:{name:'Flat, open digging',mult:1},slope:{name:'Sloped / stepped',mult:1.15},rough:{name:'Rock, roots or tight access',mult:1.3}};
+const GT={walk:{name:'Walk gate',short:'walk gate'},single:{name:'Single drive gate',short:'single drive gate'},double:{name:'Double drive gate',short:'double drive gate'}};
+const LATCH={auto:{name:'Auto'},fork:{name:'Fork latch'},drop:{name:'Industrial drop rod'},duck:{name:'Duck-bill latch'},pad:{name:'Padlockable latch'}};
+const HINGE={walk:{name:'Walk-gate hinges'},drive:{name:'Heavy drive-gate hinges'},industrial:{name:'Industrial 180° hinges'}};
+const POSTNAME={'2_875':'2-7/8" OD gate post','3':'3" SCH 40 post','4':'4" SCH 40 gate post','6':'6" SCH 40 gate post',wood:'6×6 PT gate post',vinyl:'5×5 vinyl gate post + steel insert',alum:'3" heavy aluminum gate post'};
+const SIZE={'2_875':'2-7/8" OD','3':'3" SCH 40','4':'4" SCH 40','6':'6" SCH 40',wood:'6×6 PT',vinyl:'5×5 vinyl',alum:'3" aluminum'};
+const CONC={'2_875':3,'3':3,'4':4,'6':6,wood:2,vinyl:2,alum:2};
+const STATUS=['draft','submitted','approved','sent','signed','paid'];
+const STATUS_N={draft:'Draft',submitted:'Submitted',approved:'Approved',sent:'Sent',signed:'Signed',paid:'Deposit paid'};
+
+const PB_DEFAULT={
+  cl_fabric:0.62,cl_line_post:24,cl_term_post:38,cl_rail:34,cl_wire:0.08,cl_bar:6,cl_band:1.6,cl_cup:3.5,cl_dome:4,cl_loop:2.5,cl_ties:11,
+  wood_post:16,wood_rail:9,wood_picket:2.6,wood_fast:0.35,vinyl_panel:115,vinyl_post:48,vinyl_cap:6,alum_panel:135,alum_post:55,alum_bracket:8,
+  gp_2_875:55,gp_3:84,gp_4:108,gp_6:299,gp_wood:32,gp_vinyl:95,gp_alum:85,gate_cl:9,gate_wood:24,gate_vinyl:60,gate_alum:65,
+  hinge_walk:18,hinge_drive:50,hinge_industrial:150,latch_fork:14,latch_drop:48,latch_duck:42,latch_pad:22,center_stop:18,concrete:6.5,
+  labor_cl:5.5,labor_wood:8,labor_vinyl:8.5,labor_alum:9,leaf_small:60,leaf_mid:175,leaf_large:300,gate_fab:5,removal:2.5,haul:150,markup:30,deposit:30
+};
+const PBL=[
+ ['Chain link',[['cl_fabric','Fabric, $/ft per ft of height'],['cl_line_post','Line post 2-3/8" (6\' fence)'],['cl_term_post','Terminal post 2-7/8"'],['cl_rail','Top rail, 21\' stick'],['cl_wire','Tension wire, $/ft'],['cl_bar','Tension bar'],['cl_band','Tension / brace band'],['cl_cup','Rail end cup'],['cl_dome','Dome cap'],['cl_loop','Loop cap'],['cl_ties','Ties, bag of 100']]],
+ ['Wood',[['wood_post','4×4 PT post'],['wood_rail','2×4×8 rail'],['wood_picket','1×6×6 picket'],['wood_fast','Fasteners, $/ft']]],
+ ['Vinyl & aluminum',[['vinyl_panel','Vinyl panel 6×8'],['vinyl_post','Vinyl post 5×5'],['vinyl_cap','Vinyl post cap'],['alum_panel','Aluminum panel 5×6'],['alum_post','Aluminum post'],['alum_bracket','Bracket set']]],
+ ['Gate posts',[['gp_2_875','2-7/8" OD'],['gp_3','3" SCH 40'],['gp_4','4" SCH 40'],['gp_6','6" SCH 40'],['gp_wood','6×6 PT'],['gp_vinyl','Vinyl + insert'],['gp_alum','Aluminum heavy']]],
+ ['Gates & hardware',[['gate_cl','Chain link gate, $/ft width'],['gate_wood','Wood gate, $/ft'],['gate_vinyl','Vinyl gate, $/ft'],['gate_alum','Aluminum gate, $/ft'],['hinge_walk','Walk hinges, pair'],['hinge_drive','Drive hinges, pair'],['hinge_industrial','Industrial hinges, pair'],['latch_fork','Fork latch'],['latch_drop','Industrial drop rod'],['latch_duck','Duck-bill latch'],['latch_pad','Padlock latch'],['center_stop','Center stop'],['concrete','Concrete, 80 lb bag']]],
+ ['Labor',[['labor_cl','Chain link install, $/ft'],['labor_wood','Wood install, $/ft'],['labor_vinyl','Vinyl install, $/ft'],['labor_alum','Aluminum install, $/ft'],['leaf_small','Hang leaf up to 6\''],['leaf_mid','Hang leaf 6–14\''],['leaf_large','Hang leaf over 14\''],['gate_fab','Gate fabrication, $/ft'],['removal','Tear-out, $/ft'],['haul','Haul-away, per job']]],
+ ['Defaults',[['markup','Markup on cost, %'],['deposit','Deposit, %']]]
+];
+
+/* ---------- storage ---------- */
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
+let PB=Object.assign({},PB_DEFAULT,store.get('pdq.pb',{}));
+let SET=Object.assign({esriKey:'',rep:'Parker-D Fence Co.',link:'parkerdfence.com/p/'},store.get('pdq.set',{}));
+let quotes=store.get('pdq2.quotes',[]);
+const today=()=>new Date().toISOString().slice(0,10);
+const LOCK=/^\/quote/.test(location.pathname);
+const HOSTED=LOCK||/(workers\.dev|pages\.dev|parkerdfence\.com)$/.test(location.hostname);
+const API={ok:false,authed:false,pinSet:false,pin:store.get('pdq.pin',''),since:store.get('pdq.since',0),last:0,err:'',busy:false};
+let PBU=store.get('pdq.pbu',0);
+async function call(path,o={}){const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),12000);let r;try{r=await fetch(path,{...o,signal:ac.signal,headers:{'content-type':'application/json','x-pin':API.pin}})}finally{clearTimeout(tm)}
+  let j={};try{j=await r.json()}catch(e){}if(!r.ok){const e=new Error(j.error||('http_'+r.status));e.status=r.status;e.data=j;throw e}return j}
+async function ping(){if(location.protocol==='file:'){renderSync();return}try{const j=await call('/api/ping');API.ok=!!j.ok;API.pinSet=!!j.pinSet;API.authed=!!j.authed}catch(e){API.ok=false;API.authed=false}renderSync()}
+async function sync(){if(!API.authed||API.busy)return;API.busy=true;renderSync();let cur=false;
+  try{if(q&&quotes.some(x=>x.id===q.id))persist();
+    const j=await call('/api/quotes?since='+(API.since||0));
+    j.quotes.forEach(sv=>{const i=quotes.findIndex(x=>x.id===sv.id);if(sv.deleted){if(i>=0&&(quotes[i].updatedAt||0)<=sv.updatedAt){quotes.splice(i,1);if(q&&q.id===sv.id)cur='gone'}return}
+      sv.syncedAt=sv.updatedAt;if(i<0)quotes.push(sv);else if((quotes[i].updatedAt||0)<=(sv.updatedAt||0)){quotes[i]=sv;if(q&&q.id===sv.id&&(q.updatedAt||0)<sv.updatedAt)cur=true}});
+    for(const l of quotes){if(l.sample||!((l.updatedAt||0)>(l.syncedAt||0)))continue;
+      try{const r=await call('/api/quotes/'+encodeURIComponent(l.id),{method:'PUT',body:JSON.stringify(l)});l.syncedAt=r.updatedAt}
+      catch(e){if(e.status===409&&e.data&&e.data.quote){const i=quotes.findIndex(x=>x.id===l.id);const sv=e.data.quote;sv.syncedAt=sv.updatedAt;quotes[i]=sv;if(q&&q.id===sv.id)cur=true}else throw e}}
+    const sj=await call('/api/settings');if(sj.PB&&sj.updatedAt>PBU){PB=Object.assign({},PB_DEFAULT,sj.PB);PBU=sj.updatedAt;store.set('pdq.pb',PB);store.set('pdq.pbu',PBU);cur=cur||'pb'}
+    else if(PBU>(sj.updatedAt||0))await call('/api/settings',{method:'PUT',body:JSON.stringify({updatedAt:PBU,PB})});
+    API.since=Math.max(0,j.now-60000);store.set('pdq.since',API.since);store.set('pdq2.quotes',quotes);API.last=Date.now();API.err='';
+    if(q&&q.syncedAt!==undefined){const f=quotes.find(x=>x.id===q.id);if(f)q.syncedAt=f.syncedAt}
+    if(cur==='gone'){load((quotes.find(x=>x.origin!=='self')||quotes[0]||{}).id);render()}else if(cur){const f=quotes.find(x=>x.id===q.id);if(f)q=JSON.parse(JSON.stringify(f));render()}else{renderRail();renderHead();if(step==='inbox')render()}}
+  catch(e){API.err=e.message||'offline';if(e.status===401)API.authed=false}finally{API.busy=false;renderSync()}}
+let pushT=0;const pushSoon=()=>{if(!API.authed)return;clearTimeout(pushT);pushT=setTimeout(sync,1500)};
+function renderSync(){const b=$('#syncbtn');if(!b)return;if(!API.ok||LOCK||mode!=='office'){b.hidden=true;return}b.hidden=false;
+  const t=new Date(API.last).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+  const [cls,txt]=!API.pinSet?['warn','Sync not set up']:!API.authed?['warn','Enter office PIN']:API.busy?['','Syncing…']:API.err?['off','Offline · saved here']:['',API.last?'Synced '+t:'Synced'];
+  b.className='syncb '+cls;b.innerHTML=`<span class="dot"></span>${esc(txt)}`;const sc=$('#syncstate');if(sc)sc.textContent=txt}
+function pinModal(msg){$('#modal').innerHTML=`<div class="modal" id="mbg"><form class="sheet" id="pinform"><h3 class="slab" style="font-size:24px;margin-bottom:6px">Office PIN</h3><p class="note" style="margin-top:0">Enter the PIN to sync quotes, prices and website requests across his iPad and computer.</p>
+  <input id="pinin" type="password" inputmode="numeric" autocomplete="current-password" aria-label="Office PIN" style="width:100%;font-size:22px;letter-spacing:.2em" value="">
+  <p class="note" id="pinmsg" style="color:var(--red);min-height:1.4em">${esc(msg||'')}</p><div class="row"><button class="btn pri" type="submit">Unlock</button><button class="btn" type="button" id="pinskip">Work offline</button></div></form></div>`;
+  setTimeout(()=>{const i=$('#pinin');if(i)i.focus()},50)}
+function nextNum(){const d=new Date(),p='PD-'+String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,'0')+'-';let n=1;quotes.forEach(x=>{if(x.number.startsWith(p))n=Math.max(n,+x.number.slice(p.length)+1)});return p+String(n).padStart(3,'0')}
+function blank(origin){return{id:'q'+Date.now()+Math.floor(Math.random()*999),number:nextNum(),date:today(),origin:origin||'office',status:origin==='self'?'draft':'draft',
+  customer:{name:'',attn:'',phone:'',email:'',address:'',city:'',type:'Residential',source:origin==='self'?'Self-quote on website':'Website form'},
+  map:{mode:'geo',addr:'',lat:null,lng:null,image:'',ftPerPx:0,lines:[],parcels:[],view:null},
+  fence:{material:'wood',height:6,spacing:'',runs:[],closed:false,terrain:'flat',removal:0,haul:false},
+  gates:[],upgrade:'vinyl',markup:PB.markup,notes:'',choice:1,signer:'',signature:'',mapImg:'',sample:false,paid:0,log:[]}}
+
+/* demo lot: illustrated, 4 px per foot */
+const DEMO={W:1400,H:1000,ftPerPx:0.25,lot:[[500,140],[900,140],[900,860],[500,860]],nbrs:[[[100,140],[500,140],[500,860],[100,860]],[[900,140],[1300,140],[1300,860],[900,860]]]};
+function custBlank(){const n=blank('self');if(!HOSTED){n.map.mode='demo';n.map.ftPerPx=DEMO.ftPerPx;n.map.parcels=[{ring:DEMO.lot,subject:true}].concat(DEMO.nbrs.map(r=>({ring:r})))}return n}
+function sampleYard(){const q=blank('office');Object.assign(q,{sample:true,
+  customer:{name:'Jordan & Casey Ellis',attn:'',phone:'704-555-0142',email:'ellisfamily@example.com',address:'2140 Oak Hollow Dr',city:'Gastonia, NC 28056',type:'Residential',source:'Google'},
+  map:{mode:'demo',addr:'2140 Oak Hollow Dr, Gastonia',ftPerPx:DEMO.ftPerPx,lines:[{pts:[[566,592],[508,592],[508,150],[892,150],[892,604],[878,604]],closed:false}],parcels:[{ring:DEMO.lot,subject:true}].concat(DEMO.nbrs.map(r=>({ring:r}))),view:null},
+  fence:{material:'wood',height:6,spacing:'',runs:[],closed:false,terrain:'slope',removal:180,haul:true},
+  gates:[{type:'walk',width:4,line:0,seg:0,t:.5,latch:'auto',hinge:'auto',shared:false,qty:1},{type:'double',width:10,line:0,seg:3,t:.78,latch:'auto',hinge:'auto',shared:false,qty:1}],
+  upgrade:'vinyl',notes:'Back yard. Replace old 4\' chain link (tear out ~180 ft). Dog in yard: keep bottom gap under 2". Double gate on right side for mower/trailer.'});return q}
+function sampleCharter(){const q=blank('office');Object.assign(q,{sample:true,date:'2026-11-17',
+  customer:{name:'Community Charter School',attn:'Rachael Kennedy / Heather Hoffman',phone:'704-650-7154',email:'',address:'185 Mariposa Rd',city:'Stanley, NC',type:'Commercial',source:'Website form'},
+  map:{mode:'none',lines:[],parcels:[]},
+  fence:{material:'cl_galv',height:6,spacing:'',runs:[],closed:false,terrain:'flat',removal:0,haul:false},
+  gates:[{type:'double',width:28,run:-1,latch:'drop',hinge:'auto',shared:false,qty:1},{type:'single',width:31.5,run:-1,latch:'drop',hinge:'auto',shared:true,qty:1}],
+  upgrade:'cl_black',notes:'Traffic gates for arrival/dismissal. Entrance 1: 28\' opening, double leaf. Entrances 2 & 3: 33\' openings served by one 31\'6" leaf on a 6" post that swings to close either side. Galv silver is fine. No duck bill; industrial drop rods.'});return q}
+function sampleRequest(){const q=blank('self');Object.assign(q,{sample:true,status:'submitted',submittedAt:new Date(Date.now()-3.6e6*2).toISOString(),
+  customer:{name:'Dana Whitfield',attn:'',phone:'704-555-0187',email:'dana.w@example.com',address:'2148 Oak Hollow Dr',city:'Gastonia, NC 28056',type:'Residential',source:'Self-quote on website'},
+  map:{mode:'demo',addr:'2148 Oak Hollow Dr, Gastonia',ftPerPx:DEMO.ftPerPx,lines:[{pts:[[566,560],[512,560],[512,154],[888,154],[888,560],[804,560]],closed:false}],parcels:[{ring:DEMO.lot,subject:true}].concat(DEMO.nbrs.map(r=>({ring:r}))),view:null},
+  fence:{material:'cl_black',height:5,spacing:'',runs:[],closed:false,terrain:'flat',removal:0,haul:false},
+  gates:[{type:'walk',width:4,line:0,seg:0,t:.5,latch:'auto',hinge:'auto',shared:false,qty:1}],upgrade:'alum',notes:'Submitted from the website. Wants it before spring; two dogs.'});return q}
+
+/* ---------- geometry ---------- */
+const R2D=180/Math.PI,D2R=Math.PI/180;
+function hav(a,b){const p1=a[0]*D2R,p2=b[0]*D2R,dp=p2-p1,dl=(b[1]-a[1])*D2R;const h=Math.sin(dp/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;return 2*6371008.8*Math.asin(Math.sqrt(h))}
+function segFt(q,a,b){return q.map.mode==='geo'?hav(a,b)*3.28084:Math.hypot(b[0]-a[0],b[1]-a[1])*(+q.map.ftPerPx||0)}
+function geom(q){const L=(q.map&&q.map.lines)||[];const segs=[];let corners=0,ends=0;
+  L.forEach((ln,li)=>{const n=ln.pts.length;if(n<2)return;const cl=ln.closed&&n>=3;const m=cl?n:n-1;for(let k=0;k<m;k++)segs.push({li,k,len:segFt(q,ln.pts[k],ln.pts[(k+1)%n])});corners+=cl?n:Math.max(n-2,0);ends+=cl?0:2});
+  if(segs.length)return{fromMap:true,runs:segs.map(s=>s.len),corners,ends,segs,runOf:g=>g.line==null?-1:segs.findIndex(s=>s.li===g.line&&s.k===g.seg)};
+  const runs=q.fence.runs.map(r=>Math.max(+r.len||0,0)),n=runs.filter(x=>x>0).length,cl=q.fence.closed&&n>=3;
+  return{fromMap:false,runs,corners:cl?n:Math.max(n-1,0),ends:cl?0:(n?2:0),segs:[],runOf:g=>+g.run};}
+
+/* ---------- the math ---------- */
+const hf=h=>(h+3)/9;
+function gateSpec(g,kind){const w=Math.max(+g.width||0,0),dbl=g.type==='double',leaves=dbl?2:1,leaf=w/leaves;
+  const hp=kind==='cl'?((g.hinge&&g.hinge!=='auto')?g.hinge:(leaf<=6?'2_875':leaf<=14?'4':'6')):kind;const lp=kind==='cl'?(leaf<=12?'2_875':'3'):kind;const latchPosts=dbl?0:(g.shared?2:1);
+  return{w,dbl,leaves,leaf,hp,lp,latchPosts,posts:leaves+latchPosts,qty:Math.max(1,Math.round(+g.qty||1)),hcls:leaf<=6?'walk':leaf<=14?'drive':'industrial',latch:(g.latch&&g.latch!=='auto')?g.latch:(dbl?'drop':'fork'),shared:!dbl&&!!g.shared}}
+function calc(q,matKey){
+  const m=MAT[matKey]||MAT.cl_galv,kind=m.kind,tint=m.tint||1;const h=+q.fence.height||6,sp=+q.fence.spacing||m.spacing,T=(TERRAIN[q.fence.terrain]||TERRAIN.flat).mult;
+  const G=geom(q),runs=G.runs,corners=G.corners,ends=G.ends,n=runs.filter(x=>x>0).length;
+  let line=0,fenceFt=0,sections=0,conn=0;
+  runs.forEach((L,i)=>{if(!L)return;let gw=0,cnt=0;q.gates.forEach(g=>{if(G.runOf(g)!==i)return;const s=gateSpec(g,kind);gw+=s.w*s.qty;cnt+=s.qty;conn+=s.posts*s.qty});
+    const fl=Math.max(L-gw,0);fenceFt+=fl;const segs=cnt+1,seg=fl/segs;if(seg>0){const per=Math.ceil(seg/sp-1e-9);sections+=per*segs;line+=(per-1)*segs}});
+  const map=new Map();const add=(grp,item,qty,unit,each)=>{qty=Math.round(qty*100)/100;if(!(qty>0))return;const k=grp+'|'+item+'|'+each.toFixed(4);const o=map.get(k);if(o)o.qty+=qty;else map.set(k,{grp,item,qty,unit,each})};
+  let conc=0;const term=ends+corners;
+  if(fenceFt>0){
+    if(kind==='cl'){
+      add('Posts',`Line posts 2-3/8" × ${h+3}'`,line,'ea',PB.cl_line_post*hf(h)*tint);
+      add('Posts','Terminal posts 2-7/8" (ends, corners)',term,'ea',PB.cl_term_post*hf(h)*tint);
+      add('Fabric',`${h}' fabric, 9 ga, ${tint>1?'black vinyl':'galv'} (${Math.ceil(fenceFt/50)} × 50' rolls)`,Math.round(fenceFt),'ft',PB.cl_fabric*h*tint);
+      add('Rail','Top rail 1-5/8" × 21\'',Math.ceil(fenceFt/20.5),'ea',PB.cl_rail*tint);
+      add('Rail','Bottom tension wire',Math.round(fenceFt),'ft',PB.cl_wire);
+      const bars=ends+2*corners+conn;
+      add('Fittings','Tension bars',bars,'ea',PB.cl_bar*hf(h)*tint);add('Fittings','Tension bands',bars*Math.max(h-1,2),'ea',PB.cl_band*tint);
+      add('Fittings','Brace bands',bars,'ea',PB.cl_band*tint);add('Fittings','Rail end cups',bars,'ea',PB.cl_cup*tint);
+      add('Fittings','Dome caps',term,'ea',PB.cl_dome*tint);add('Fittings','Loop caps',line,'ea',PB.cl_loop*tint);
+      add('Fittings','Fence ties, bag of 100',Math.ceil((line*h+fenceFt/2)/100),'bag',PB.cl_ties);
+      conc+=line*2+term*(h>=8?4:3);
+    }else{const posts=line+term;
+      if(kind==='wood'){add('Posts',`4×4×${h+2}' PT posts`,posts,'ea',PB.wood_post*hf(h));add('Rails','2×4×8 PT rails',sections*(h>=6?3:2),'ea',PB.wood_rail);add('Boards',`1×6×${h}' dog-ear pickets`,Math.ceil(fenceFt*12/5.5*1.05),'ea',PB.wood_picket*h/6);add('Boards','Screws & nails',Math.round(fenceFt),'ft',PB.wood_fast)}
+      else if(kind==='vinyl'){add('Posts','5×5 vinyl posts',posts,'ea',PB.vinyl_post*hf(h));add('Posts','Post caps',posts,'ea',PB.vinyl_cap);add('Panels',`${h}'×8' privacy panels`,sections,'ea',PB.vinyl_panel*h/6)}
+      else{add('Posts','2" aluminum posts',posts,'ea',PB.alum_post*hf(h));add('Panels',`${h}'×6' panels`,sections,'ea',PB.alum_panel*h/5);add('Panels','Bracket sets',sections,'set',PB.alum_bracket)}
+      conc+=posts*2}}
+  const leafLab={small:0,mid:0,large:0};let gateFt=0,gates=0;
+  q.gates.forEach(g=>{const s=gateSpec(g,kind);if(!s.w)return;gates+=s.qty;gateFt+=s.w*s.qty;
+    add('Gates',`Gate frame, ${ft(s.w)} ${GT[g.type].short}${kind==='cl'?', shop-built':''}`,s.qty,'ea',s.w*PB['gate_'+kind]*hf(h)*tint);
+    add('Gates',POSTNAME[s.hp],s.leaves*s.qty,'ea',PB['gp_'+s.hp]);if(s.latchPosts)add('Gates',POSTNAME[s.lp]+' (latch)',s.latchPosts*s.qty,'ea',PB['gp_'+s.lp]);
+    add('Gates',HINGE[s.hcls].name+', pair',s.leaves*s.qty,'pr',PB['hinge_'+s.hcls]);add('Gates',LATCH[s.latch].name,s.qty*(s.shared?2:1),'ea',PB['latch_'+s.latch]);
+    if(s.dbl)add('Gates','Center stop',s.qty,'ea',PB.center_stop);conc+=s.qty*(s.leaves*CONC[s.hp]+s.latchPosts*CONC[s.lp]);
+    leafLab[s.leaf<=6?'small':s.leaf<=14?'mid':'large']+=s.leaves*s.qty});
+  add('Concrete','Concrete, 80 lb bags',conc,'bag',PB.concrete);
+  const hl=1+0.1*(h-6);add('Labor',`Install fence, ${m.short}`,Math.round(fenceFt),'ft',PB['labor_'+kind]*hl*T);
+  add('Labor','Hang gate leaves up to 6\'',leafLab.small,'leaf',PB.leaf_small*T);add('Labor','Hang gate leaves 6–14\'',leafLab.mid,'leaf',PB.leaf_mid*T);add('Labor','Hang gate leaves over 14\'',leafLab.large,'leaf',PB.leaf_large*T);
+  if(kind==='cl')add('Labor','Fabricate gates in shop',gateFt,'ft',PB.gate_fab);
+  add('Labor','Tear out existing fence',+q.fence.removal||0,'ft',PB.removal*T);if(q.fence.haul)add('Labor','Haul-away & disposal',1,'job',PB.haul);
+  const lines=[...map.values()].map(o=>(o.total=o.qty*o.each,o));const labor=lines.filter(l=>l.grp==='Labor').reduce((a,l)=>a+l.total,0),mat=lines.reduce((a,l)=>a+l.total,0)-labor,cost=mat+labor;
+  const mk=+q.markup;const price=Math.round(cost*(1+(isFinite(mk)?mk:PB.markup)/100));
+  return{lines,mat,labor,cost,price,margin:price?(price-cost)/price:0,fenceFt,line,ends,corners,sections,gates,gateFt,kind,h,sp,n,conc,fromMap:G.fromMap};
+}
+
+/* ---------- state ---------- */
+let q=null,mode=store.get('pdq.mode','office'),step=null,ownerView=true,SAMPLE=null,DICT=null,DL=null,custDone=false;
+const OSTEPS=[['customer','Customer'],['map','Map & measure'],['fence','Fence & runs'],['gates','Gates'],['price','Price'],['proposal','Proposal & send'],['inbox','Web requests'],['book','Prices & settings']];
+const CSTEPS=[['map','Map your fence'],['style','Style & gates'],['estimate','Estimate & submit']];
+const steps=()=>mode==='office'?OSTEPS:CSTEPS;
+function load(id){const f=quotes.find(x=>x.id===id);q=f?JSON.parse(JSON.stringify(f)):sampleYard();MV.reset()}
+function persist(){const i=quotes.findIndex(x=>x.id===q.id);const c=JSON.parse(JSON.stringify(q));if(i>=0)quotes[i]=c;else quotes.unshift(c);
+  if(!store.set('pdq2.quotes',quotes)){quotes=quotes.map(x=>x.id===q.id?x:Object.assign({},x,{mapImg:'',signature:''}));if(!store.set('pdq2.quotes',quotes))toast('Storage is full; older map pictures were dropped')}
+  store.set('pdq2.last.'+mode,q.id);renderHead()}
+let saveT=0;const saveSoon=()=>{if(q)q.updatedAt=Date.now();clearTimeout(saveT);saveT=setTimeout(()=>{persist();pushSoon()},400)};
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)}
+const getP=(o,p)=>p.split('.').reduce((a,k)=>a==null?a:a[k],o);
+function setP(o,p,v){const k=p.split('.');let a=o;for(let i=0;i<k.length-1;i++)a=a[k[i]];a[k[k.length-1]]=v}
+function logEv(t){q.log=q.log||[];q.log.push({t,at:new Date().toISOString()})}
+function setStatus(s){if(STATUS.indexOf(s)>STATUS.indexOf(q.status||'draft'))q.status=s}
+
+/* ---------- map engine (no library: canvas + Web Mercator tiles) ---------- */
+const MV={cv:null,ctx:null,W:0,H:0,dpr:1,v:null,tool:'draw',cur:null,sel:null,selGate:null,drag:null,ptrs:new Map(),pinch:null,hover:null,hist:[],cal:[],tileOk:0,tileErr:0,blocked:false,ro:null,raf:0,
+  reset(){this.v=null;this.cur=null;this.sel=null;this.selGate=null;this.hist=[];this.cal=[]}};
+const TILES=new Map();const IMGS=new Map();let DEMOCV=null;
+const merc=(lat,lng)=>{const s=Math.sin(lat*D2R);return[(lng+180)/360*256,(0.5-Math.log((1+s)/(1-s))/(4*Math.PI))*256]};
+const unmerc=(x,y)=>[Math.atan(Math.sinh(Math.PI*(1-2*y/256)))*R2D,x/256*360-180];
+const W_=p=>q.map.mode==='geo'?merc(p[0],p[1]):p;
+const UNW=w=>q.map.mode==='geo'?unmerc(w[0],w[1]):[w[0],w[1]];
+const toS=(w,v=MV.v,W=MV.W,H=MV.H)=>[(w[0]-v.cx)*v.s+W/2,(w[1]-v.cy)*v.s+H/2];
+const fromS=p=>[(p[0]-MV.W/2)/MV.v.s+MV.v.cx,(p[1]-MV.H/2)/MV.v.s+MV.v.cy];
+function bgImage(){if(q.map.mode==='demo')return demoCanvas();if(q.map.mode==='image'&&q.map.image){let im=IMGS.get(q.map.image.length+q.id);if(!im){im=new Image();im.onload=()=>MV.draw();im.src=q.map.image;IMGS.set(q.map.image.length+q.id,im)}return im.complete&&im.naturalWidth?im:null}return null}
+function bgSize(){if(q.map.mode==='demo')return[DEMO.W,DEMO.H];const im=bgImage();return im?[im.naturalWidth||im.width,im.naturalHeight||im.height]:[1000,700]}
+function fitView(W,H,all){const pts=[];(q.map.lines||[]).forEach(l=>l.pts.forEach(p=>pts.push(W_(p))));
+  if(all||!pts.length){(q.map.parcels||[]).filter(p=>p.subject).forEach(p=>p.ring.forEach(r=>pts.push(W_(r))))}
+  if(!pts.length){if(q.map.mode==='geo'&&q.map.lat!=null){const c=merc(q.map.lat,q.map.lng);return{cx:c[0],cy:c[1],s:2**19.6}}if(q.map.mode==='geo')return{cx:merc(35.26,-81.19)[0],cy:merc(35.26,-81.19)[1],s:2**11};const [iw,ih]=bgSize();return{cx:iw/2,cy:ih/2,s:Math.min(W/iw,H/ih)}}
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;pts.forEach(([x,y])=>{x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)});
+  const pad=70;const s=Math.min((W-pad*2)/Math.max(x1-x0,1e-9),(H-pad*2)/Math.max(y1-y0,1e-9));return{cx:(x0+x1)/2,cy:(y0+y1)/2,s:q.map.mode==='geo'?Math.min(s,2**22):Math.min(s,8)}}
+function tileURL(z,x,y){return SET.esriKey?`https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}?token=${encodeURIComponent(SET.esriKey)}`:`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`}
+function getTile(z,x,y){const k=z+'/'+x+'/'+y;let t=TILES.get(k);if(t)return t;const im=new Image();im.crossOrigin='anonymous';t={im,ok:false};TILES.set(k,t);
+  im.onload=()=>{t.ok=true;MV.tileOk++;if(MV.blocked){MV.blocked=false;renderBanner()}MV.draw()};im.onerror=()=>{t.err=true;MV.tileErr++;if(MV.tileErr>=4&&!MV.tileOk&&!MV.blocked){MV.blocked=true;renderBanner()}};im.src=tileURL(z,x,y);return t}
+function drawBase(c,W,H,v){c.fillStyle='#cfd8d1';c.fillRect(0,0,W,H);
+  if(q.map.mode==='geo'){const z=Math.max(3,Math.min(19,Math.round(Math.log2(v.s)))),tw=256/2**z,ts=tw*v.s;const x0=(-W/2)/v.s+v.cx,y0=(-H/2)/v.s+v.cy,x1=(W/2)/v.s+v.cx,y1=(H/2)/v.s+v.cy;const N=2**z;
+    for(let ty=Math.floor(y0/tw);ty<=Math.floor(y1/tw);ty++){if(ty<0||ty>=N)continue;for(let tx=Math.floor(x0/tw);tx<=Math.floor(x1/tw);tx++){const t=getTile(z,((tx%N)+N)%N,ty);const p=toS([tx*tw,ty*tw],v,W,H);
+      if(t.ok)c.drawImage(t.im,Math.floor(p[0]),Math.floor(p[1]),Math.ceil(ts)+1,Math.ceil(ts)+1);else{const pt=TILES.get((z-1)+'/'+(((tx>>1)%(N/2))+N/2)%(N/2)+'/'+(ty>>1));if(pt&&pt.ok){c.drawImage(pt.im,(tx&1)*128,(ty&1)*128,128,128,Math.floor(p[0]),Math.floor(p[1]),Math.ceil(ts)+1,Math.ceil(ts)+1)}}}}
+    c.font='11px "Public Sans",sans-serif';const at='Imagery © Esri, Maxar, Earthstar Geographics · Parcels © NC OneMap';const aw=c.measureText(at).width;c.fillStyle='rgba(255,255,255,.75)';c.fillRect(W-aw-10,H-16,aw+10,16);c.fillStyle='#333';c.fillText(at,W-aw-5,H-4)}
+  else{const im=bgImage();if(im){const [iw,ih]=bgSize();const p=toS([0,0],v,W,H);c.imageSmoothingQuality='high';c.drawImage(im,p[0],p[1],iw*v.s,ih*v.s)}}}
+function label(c,x,y,t,bg,fg,fs){c.font=`700 ${fs||13}px "Public Sans",sans-serif`;const w=c.measureText(t).width+12,h=(fs||13)+9;c.fillStyle=bg;c.beginPath();c.roundRect?c.roundRect(x-w/2,y-h/2,w,h,6):c.rect(x-w/2,y-h/2,w,h);c.fill();c.fillStyle=fg;c.textAlign='center';c.textBaseline='middle';c.fillText(t,x,y+.5);c.textAlign='start';c.textBaseline='alphabetic'}
+function drawOver(c,W,H,v,handles){
+  (q.map.parcels||[]).forEach(p=>{if(p.ring.length<2)return;c.beginPath();p.ring.forEach((r,i)=>{const s=toS(W_(r),v,W,H);i?c.lineTo(...s):c.moveTo(...s)});c.closePath();c.strokeStyle='rgba(0,0,0,.45)';c.lineWidth=p.subject?5:3.5;c.stroke();c.strokeStyle=p.subject?'#ffd23f':'rgba(255,210,63,.65)';c.lineWidth=p.subject?2.5:1.5;c.setLineDash(p.subject?[]:[6,5]);c.stroke();c.setLineDash([]);
+    if(p.subject){const n=p.ring.length;const ccw=area(p.ring.map(r=>toS(W_(r),v,W,H)))>0;for(let i=0;i<n;i++){const a=p.ring[i],b=p.ring[(i+1)%n];if(a[0]===b[0]&&a[1]===b[1])continue;const A=toS(W_(a),v,W,H),B=toS(W_(b),v,W,H);const L=Math.hypot(B[0]-A[0],B[1]-A[1]);if(L<70)continue;const nx=-(B[1]-A[1])/L,ny=(B[0]-A[0])/L,o=ccw?-14:14;label(c,(A[0]+B[0])/2+nx*o,(A[1]+B[1])/2+ny*o,'Lot '+ft0(segFt(q,a,b)),'rgba(255,210,63,.95)','#3b2f00',12)}}});
+  const kind=MAT[q.fence.material].kind;
+  (q.map.lines||[]).forEach((ln,li)=>{const n=ln.pts.length;const S=ln.pts.map(p=>toS(W_(p),v,W,H));const cl=ln.closed&&n>=3;const m=cl?n:n-1;
+    for(let k=0;k<m;k++){const A=S[k],B=S[(k+1)%n];const len=segFt(q,ln.pts[k],ln.pts[(k+1)%n]);const gs=q.gates.map((g,gi)=>({g,gi})).filter(o=>o.g.line===li&&o.g.seg===k);
+      const cuts=gs.map(({g,gi})=>{const s=gateSpec(g,kind);const half=Math.min((s.w*s.qty)/Math.max(len,0.01)/2,.48);const t=Math.min(Math.max(+g.t||.5,half),1-half);return{a:t-half,b:t+half,g,gi,s}}).sort((x,y)=>x.a-y.a);
+      const P=t=>[A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t];let pos=0;const pieces=[];cuts.forEach(cu=>{if(cu.a>pos)pieces.push([pos,cu.a]);pos=Math.max(pos,cu.b)});if(pos<1)pieces.push([pos,1]);
+      pieces.forEach(([a,b])=>{const p1=P(a),p2=P(b);c.lineCap='round';c.strokeStyle='rgba(0,0,0,.55)';c.lineWidth=8;c.beginPath();c.moveTo(...p1);c.lineTo(...p2);c.stroke();c.strokeStyle='#3ee07f';c.lineWidth=4.5;c.beginPath();c.moveTo(...p1);c.lineTo(...p2);c.stroke()});
+      const L=Math.hypot(B[0]-A[0],B[1]-A[1]),nx=L?-(B[1]-A[1])/L:0,ny=L?(B[0]-A[0])/L:0;
+      cuts.forEach(cu=>{const g1=P(cu.a),g2=P(cu.b),gl=Math.hypot(g2[0]-g1[0],g2[1]-g1[1]);c.strokeStyle='#ffb347';c.lineWidth=2.5;c.setLineDash([5,4]);c.beginPath();
+        const ang=Math.atan2(B[1]-A[1],B[0]-A[0]);if(cu.s.dbl){c.arc(g1[0],g1[1],gl/2,ang,ang+Math.PI/2);c.moveTo(g2[0]+nx*gl/2,g2[1]+ny*gl/2);c.arc(g2[0],g2[1],gl/2,ang+Math.PI/2,ang+Math.PI)}else c.arc(g1[0],g1[1],gl,ang,ang+Math.PI/2);c.stroke();c.setLineDash([]);
+        [g1,g2].forEach(p=>{c.fillStyle='#ffb347';c.strokeStyle='#5a3300';c.lineWidth=2;c.beginPath();c.arc(p[0],p[1],6,0,7);c.fill();c.stroke()});
+        const mx=(g1[0]+g2[0])/2,my=(g1[1]+g2[1])/2;label(c,mx-nx*20,my-ny*20,`${ft(cu.s.w)} ${cu.g.type==='double'?'double':cu.g.type==='walk'?'walk':'drive'} gate`,MV.selGate===cu.gi&&handles?'#ffb347':'rgba(90,51,0,.92)',MV.selGate===cu.gi&&handles?'#2b1800':'#fff',12)});
+      if(L>46){const mx=(A[0]+B[0])/2,my=(A[1]+B[1])/2;label(c,mx+nx*22,my+ny*22,ft(Math.round(len*2)/2),'rgba(255,255,255,.95)','#17211b',14)}}
+    S.forEach((p,i)=>{const sel=handles&&MV.sel&&MV.sel.l===li&&MV.sel.i===i;const r=sel?10:(handles?7:5);c.fillStyle=sel?'#ffb347':'#fff';c.strokeStyle='#0d2a1b';c.lineWidth=3;c.beginPath();c.arc(p[0],p[1],r,0,7);c.fill();c.stroke()});
+    if(handles&&MV.cur===li&&!ln.closed&&MV.hover&&n){const a=S[n-1],b=MV.hover;c.setLineDash([6,6]);c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke();c.setLineDash([]);const len=segFt(q,ln.pts[n-1],UNW(fromS(b)));label(c,(a[0]+b[0])/2,(a[1]+b[1])/2-18,ft(Math.round(len*2)/2),'#17211b','#fff',13)}});
+  if(handles&&MV.tool==='cal'){MV.cal.forEach((p,i)=>{const s=toS(p,v,W,H);c.fillStyle='#ff5a36';c.beginPath();c.arc(s[0],s[1],7,0,7);c.fill()});if(MV.cal.length===2){const a=toS(MV.cal[0],v,W,H),b=toS(MV.cal[1],v,W,H);c.strokeStyle='#ff5a36';c.lineWidth=3;c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke()}}}
+function area(P){let a=0;for(let i=0;i<P.length;i++){const p=P[i],n=P[(i+1)%P.length];a+=p[0]*n[1]-n[0]*p[1]}return a/2}
+MV.draw=function(){if(!this.cv||!this.v)return;cancelAnimationFrame(this.raf);this.raf=requestAnimationFrame(()=>{if(!this.v||!this.cv)return;const c=this.ctx;c.setTransform(this.dpr,0,0,this.dpr,0,0);drawBase(c,this.W,this.H,this.v);drawOver(c,this.W,this.H,this.v,true);updateMapHud()})};
+MV.mount=function(){const box=$('#mapbox');if(!box)return;this.cv=box.querySelector('canvas');this.ctx=this.cv.getContext('2d');
+  const size=()=>{const r=box.getBoundingClientRect();this.dpr=Math.min(devicePixelRatio||1,2);this.W=r.width;this.H=r.height;this.cv.width=r.width*this.dpr;this.cv.height=r.height*this.dpr;if(!this.v)this.v=q.map.view||fitView(this.W,this.H);this.draw()};
+  if(this.ro)this.ro.disconnect();this.ro=new ResizeObserver(size);this.ro.observe(box);size();
+  const cv=this.cv;cv.onpointerdown=e=>this.down(e);cv.onpointermove=e=>this.move(e);cv.onpointerup=cv.onpointercancel=e=>this.up(e);cv.onpointerleave=()=>{this.hover=null;this.draw()};
+  cv.onwheel=e=>{e.preventDefault();const p=this.pt(e),w=fromS(p);const f=Math.exp(-e.deltaY*0.0018);this.zoomAt(p,w,this.v.s*f)}};
+MV.pt=function(e){const b=this.cv.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]};
+MV.zoomAt=function(p,w,s){const lim=q.map.mode==='geo'?[2**3,2**23]:[0.05,16];s=Math.max(lim[0],Math.min(lim[1],s));this.v.s=s;this.v.cx=w[0]-(p[0]-this.W/2)/s;this.v.cy=w[1]-(p[1]-this.H/2)/s;q.map.view=Object.assign({},this.v);this.draw()};
+MV.hitV=function(p){let best=null,bd=22;(q.map.lines||[]).forEach((l,li)=>l.pts.forEach((pt,i)=>{const s=toS(W_(pt));const d=Math.hypot(s[0]-p[0],s[1]-p[1]);if(d<bd){bd=d;best={l:li,i}}}));return best};
+MV.hitSeg=function(p){let best=null,bd=26;(q.map.lines||[]).forEach((ln,li)=>{const n=ln.pts.length,m=ln.closed&&n>=3?n:n-1;for(let k=0;k<m;k++){const A=toS(W_(ln.pts[k])),B=toS(W_(ln.pts[(k+1)%n]));const dx=B[0]-A[0],dy=B[1]-A[1],L2=dx*dx+dy*dy||1;let t=((p[0]-A[0])*dx+(p[1]-A[1])*dy)/L2;t=Math.max(0,Math.min(1,t));const d=Math.hypot(A[0]+dx*t-p[0],A[1]+dy*t-p[1]);if(d<bd){bd=d;best={l:li,k,t}}}});return best};
+MV.hitG=function(p){let best=null,bd=24;q.gates.forEach((g,gi)=>{if(g.line==null)return;const ln=q.map.lines[g.line];if(!ln)return;const n=ln.pts.length;const A=toS(W_(ln.pts[g.seg])),B=toS(W_(ln.pts[(g.seg+1)%n]||ln.pts[g.seg]));const x=A[0]+(B[0]-A[0])*g.t,y=A[1]+(B[1]-A[1])*g.t;const d=Math.hypot(x-p[0],y-p[1]);if(d<bd){bd=d;best=gi}});return best};
+MV.snap=function(){this.hist.push(JSON.stringify({lines:q.map.lines,gates:q.gates}));if(this.hist.length>60)this.hist.shift()};
+MV.down=function(e){const p=this.pt(e);this.ptrs.set(e.pointerId,p);this.cv.setPointerCapture(e.pointerId);
+  if(this.ptrs.size===2){const [a,b]=[...this.ptrs.values()];this.pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),s:this.v.s,w:fromS([(a[0]+b[0])/2,(a[1]+b[1])/2])};this.drag=null;return}
+  const tool=this.tool;let v=tool!=='cal'?this.hitV(p):null,g=(tool==='gate'||tool==='move'||tool==='draw')&&!v?this.hitG(p):null;
+  if(v)this.drag={type:'v',...v,p0:p,moved:false};else if(g!=null)this.drag={type:'g',gi:g,p0:p,moved:false};else this.drag={type:'pan',p0:p,cx:this.v.cx,cy:this.v.cy,moved:false,t0:Date.now()}};
+MV.move=function(e){const p=this.pt(e);if(this.ptrs.has(e.pointerId))this.ptrs.set(e.pointerId,p);
+  if(this.pinch&&this.ptrs.size===2){const [a,b]=[...this.ptrs.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);this.zoomAt([(a[0]+b[0])/2,(a[1]+b[1])/2],this.pinch.w,this.pinch.s*d/this.pinch.d);return}
+  const D=this.drag;if(!D){if(e.pointerType==='mouse'&&this.tool==='draw'&&this.cur!=null){this.hover=p;this.draw()}return}
+  const moved=Math.hypot(p[0]-D.p0[0],p[1]-D.p0[1])>6;if(moved&&!D.moved){D.moved=true;if(D.type!=='pan')this.snap()}if(!D.moved)return;
+  if(D.type==='pan'){this.v.cx=D.cx-(p[0]-D.p0[0])/this.v.s;this.v.cy=D.cy-(p[1]-D.p0[1])/this.v.s;q.map.view=Object.assign({},this.v);this.draw()}
+  else if(D.type==='v'){q.map.lines[D.l].pts[D.i]=UNW(fromS(p));this.sel={l:D.l,i:D.i};this.draw();renderTicket()}
+  else if(D.type==='g'){const g=q.gates[D.gi],ln=q.map.lines[g.line],n=ln.pts.length,A=toS(W_(ln.pts[g.seg])),B=toS(W_(ln.pts[(g.seg+1)%n]));const dx=B[0]-A[0],dy=B[1]-A[1];g.t=Math.max(0.02,Math.min(.98,((p[0]-A[0])*dx+(p[1]-A[1])*dy)/((dx*dx+dy*dy)||1)));this.selGate=D.gi;this.draw()}};
+MV.up=function(e){const p=this.pt(e);this.ptrs.delete(e.pointerId);if(this.pinch){if(this.ptrs.size<2)this.pinch=null;this.drag=null;return}
+  const D=this.drag;this.drag=null;if(!D)return;if(D.moved){if(D.type!=='pan')changed();return}this.tap(p,D)};
+MV.tap=function(p,D){const tool=this.tool;const L=q.map.lines;
+  if(tool==='cal'){this.cal.push(fromS(p));if(this.cal.length>2)this.cal=[fromS(p)];this.draw();renderCal();return}
+  if(D.type==='g'){this.selGate=D.gi;this.sel=null;this.draw();renderSel();return}
+  if(tool==='draw'){
+    if(D.type==='v'){const ln=L[D.l];if(this.cur===D.l&&D.i===0&&ln.pts.length>=3){this.snap();ln.closed=true;this.cur=null;changed('Fence closed into a loop');return}
+      if(this.cur===D.l&&D.i===ln.pts.length-1){this.cur=null;this.sel=null;changed('Line finished. Tap the map to start another, or switch to Gate.');return}
+      if(this.cur==null&&!ln.closed&&(D.i===ln.pts.length-1||D.i===0)){if(D.i===0)ln.pts.reverse();this.cur=D.l;this.sel=null;toast('Continuing this line');this.draw();renderSel();return}
+      this.sel={l:D.l,i:D.i};this.selGate=null;this.draw();renderSel();return}
+    if(q.map.mode==='image'&&!(+q.map.ftPerPx)){toast('Set the scale first: tap Scale and mark a known distance');return}
+    this.snap();const pt=UNW(fromS(p));if(this.cur==null||!L[this.cur]||L[this.cur].closed){L.push({pts:[pt],closed:false});this.cur=L.length-1}else L[this.cur].pts.push(pt);this.sel=null;changed();return}
+  if(tool==='gate'){const h=this.hitSeg(p);if(!h){toast('Tap right on a fence line to put a gate there');return}this.snap();const len=segFt(q,L[h.l].pts[h.k],L[h.l].pts[(h.k+1)%L[h.l].pts.length]);
+    q.gates.push({type:len>=14?'single':'walk',width:len>=14?12:4,line:h.l,seg:h.k,t:h.t,latch:'auto',hinge:'auto',shared:false,qty:1});this.selGate=q.gates.length-1;this.sel=null;changed('Gate added. Set its width below.');return}
+  if(tool==='move'&&D.type==='v'){this.sel={l:D.l,i:D.i};this.selGate=null;this.draw();renderSel()}};
+function delVertex(){const s=MV.sel;if(!s)return;MV.snap();const ln=q.map.lines[s.l];ln.pts.splice(s.i,1);
+  q.gates=q.gates.filter(g=>{if(g.line!==s.l)return true;if(g.seg===s.i||g.seg===s.i-1)return false;if(g.seg>s.i)g.seg--;return true});
+  if(ln.pts.length<3)ln.closed=false;if(ln.pts.length<2){if(ln.pts.length===0||true){q.map.lines.splice(s.l,1);q.gates=q.gates.filter(g=>g.line!==s.l).map(g=>(g.line>s.l&&(g.line--),g));if(MV.cur===s.l)MV.cur=null;else if(MV.cur>s.l)MV.cur--}}
+  MV.sel=null;changed('Post removed')}
+function delLine(li){MV.snap();q.map.lines.splice(li,1);q.gates=q.gates.filter(g=>g.line!==li);q.gates.forEach(g=>{if(g.line!=null&&g.line>li)g.line--});MV.cur=null;MV.sel=null;changed()}
+function undo(){const h=MV.hist.pop();if(!h){toast('Nothing to undo');return}const o=JSON.parse(h);q.map.lines=o.lines;q.gates=o.gates;MV.cur=null;MV.sel=null;MV.selGate=null;changed()}
+function changed(msg){if(msg)toast(msg);MV.draw();renderTicket();renderSel();renderLines();saveSoon();clearTimeout(changed.t);changed.t=setTimeout(captureMap,700)}
+function tilesPending(v,W,H){const z=Math.max(3,Math.min(19,Math.round(Math.log2(v.s)))),tw=256/2**z,N=2**z;let n=0;
+  for(let ty=Math.floor(((-H/2)/v.s+v.cy)/tw);ty<=Math.floor(((H/2)/v.s+v.cy)/tw);ty++)for(let tx=Math.floor(((-W/2)/v.s+v.cx)/tw);tx<=Math.floor(((W/2)/v.s+v.cx)/tw);tx++){if(ty<0||ty>=N)continue;const t=getTile(z,((tx%N)+N)%N,ty);if(!t.ok&&!t.err)n++}return n}
+async function captureMap(){if(!(q.map.lines||[]).length||q.map.mode==='none')return;const qid=q.id;const W=1200,H=760,cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');const v=fitView(W,H);
+  if(q.map.mode==='geo'){const t0=Date.now();while(tilesPending(v,W,H)&&Date.now()-t0<5000)await new Promise(r=>setTimeout(r,200));if(q.id!==qid)return}
+  try{drawBase(c,W,H,v);drawOver(c,W,H,v,false);q.mapImg=cv.toDataURL('image/jpeg',.85)}catch(e){c.fillStyle='#f3f6f3';c.fillRect(0,0,W,H);drawOver(c,W,H,v,false);try{q.mapImg=cv.toDataURL('image/jpeg',.85)}catch(e2){}}saveSoon();if(step==='proposal'){const p=$('#paper');if(p)p.innerHTML=paper(true),sigInit()}}
+function updateMapHud(){const t=$('#mtotal');if(!t)return;const R=calc(q,q.fence.material);t.innerHTML=`<b>${ft0(R.fenceFt)}</b> fence · ${R.gates} gate${R.gates===1?'':'s'} · ${R.corners} corner${R.corners===1?'':'s'}`;
+  const h=$('#mhelp');if(h)h.textContent=MV.tool==='draw'?(MV.cur!=null?'Tap to add the next post. Tap the last post to finish, the first post to close a loop.':'Tap the map to drop the first post. Drag any post to adjust it.'):MV.tool==='gate'?'Tap on a fence line to add a gate. Drag a gate to slide it.':MV.tool==='cal'?'Tap both ends of something you know the length of (a lot line, the GIS scale bar).':'Drag to pan, pinch or scroll to zoom. Tap a post to select it.'}
+
+/* demo lot (illustrated aerial, 4 px = 1 ft) */
+function demoCanvas(){if(DEMOCV)return DEMOCV;const cv=document.createElement('canvas');cv.width=DEMO.W;cv.height=DEMO.H;const x=cv.getContext('2d');let s=11;const r=()=>(s=s*16807%2147483647)/2147483647;
+  x.fillStyle='#5d8a3c';x.fillRect(0,0,DEMO.W,DEMO.H);for(let i=0;i<9000;i++){x.fillStyle=`hsla(${88+r()*30},${30+r()*25}%,${24+r()*18}%,.5)`;x.fillRect(r()*DEMO.W,r()*DEMO.H,2+r()*5,2+r()*5)}
+  for(let i=0;i<14;i++){x.fillStyle=`rgba(${120+r()*40},${140+r()*30},70,.18)`;x.beginPath();x.ellipse(r()*DEMO.W,r()*860,60+r()*120,40+r()*80,r()*3,0,7);x.fill()}
+  x.fillStyle='#d7d2c6';x.fillRect(0,868,DEMO.W,22);x.fillStyle='#bdb7aa';x.fillRect(0,892,DEMO.W,6);x.fillStyle='#4b4f52';x.fillRect(0,898,DEMO.W,102);x.strokeStyle='rgba(255,255,255,.35)';x.setLineDash([30,24]);x.lineWidth=3;x.beginPath();x.moveTo(0,950);x.lineTo(DEMO.W,950);x.stroke();x.setLineDash([]);
+  const house=(hx,hy,w,h,col)=>{x.fillStyle='rgba(0,0,0,.28)';x.fillRect(hx+10,hy+12,w,h);x.fillStyle=col;x.fillRect(hx,hy,w,h);x.fillStyle='rgba(255,255,255,.12)';x.fillRect(hx,hy,w,h/2);x.strokeStyle='rgba(0,0,0,.35)';x.lineWidth=2;x.beginPath();x.moveTo(hx,hy+h/2);x.lineTo(hx+w,hy+h/2);x.stroke();x.strokeRect(hx,hy,w,h)};
+  const drive=(dx,dy,w,h)=>{x.fillStyle='#cbc6ba';x.fillRect(dx,dy,w,h);x.fillStyle='rgba(0,0,0,.06)';for(let i=dy;i<dy+h;i+=40)x.fillRect(dx,i,w,2)};
+  drive(805,740,72,158);drive(405,700,64,198);drive(1205,720,66,178);
+  house(566,592,236,150,'#6f7477');house(800,604,82,138,'#7a7f82');x.fillStyle='#b8ae9c';x.fillRect(620,540,120,52);
+  house(180,600,230,140,'#7d6f66');house(1000,610,240,130,'#626a70');x.fillStyle='#8a5c34';x.fillRect(820,190,48,40);x.fillStyle='rgba(0,0,0,.25)';x.fillRect(826,230,48,8);
+  const tree=(tx,ty,rr)=>{x.fillStyle='rgba(0,0,0,.3)';x.beginPath();x.arc(tx+rr*.35,ty+rr*.4,rr,0,7);x.fill();const g=x.createRadialGradient(tx-rr*.3,ty-rr*.3,rr*.1,tx,ty,rr);g.addColorStop(0,'#4f8a3a');g.addColorStop(1,'#1f4a22');x.fillStyle=g;x.beginPath();x.arc(tx,ty,rr,0,7);x.fill()};
+  [[560,220,44],[640,190,30],[700,330,52],[860,420,36],[300,260,70],[1100,300,64],[200,480,40],[1180,520,48],[960,820,30],[540,830,26]].forEach(t=>tree(...t));
+  x.fillStyle='#3e5f9a';x.fillRect(960,300,90,50);x.strokeStyle='#e6e1d5';x.lineWidth=6;x.strokeRect(960,300,90,50);
+  DEMOCV=cv;return cv}
+
+/* ---------- geocode + parcels (live when hosted; blocked in this preview) ---------- */
+async function geocode(a){try{const r=await fetch(`https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?SingleLine=${encodeURIComponent(a)}&f=json&maxLocations=1&countryCode=USA${SET.esriKey?'&token='+encodeURIComponent(SET.esriKey):''}`);const j=await r.json();const c=j.candidates&&j.candidates[0];if(c)return{lat:c.location.y,lng:c.location.x,label:c.address}}catch(e){}
+  const r=await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=${encodeURIComponent(a)}`);const j=await r.json();if(!j[0])throw new Error('none');return{lat:+j[0].lat,lng:+j[0].lon,label:j[0].display_name}}
+async function parcelsAt(lat,lng){const d=0.0014;const qs=`/query?geometry=${lng-d},${lat-d},${lng+d},${lat+d}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&returnGeometry=true&outSR=4326&resultRecordCount=80&f=geojson`;
+  let j=null;for(const b of['https://services.nconemap.gov/secure/rest/services/NC1Map_Parcels/FeatureServer/1','https://services.gis.nc.gov/secure/rest/services/NC1Map_Parcels/FeatureServer/1']){try{const r=await fetch(b+qs);j=await r.json();if(j.features)break}catch(e){}}
+  if(!j||!j.features)return[];const out=[];j.features.forEach(f=>{const g=f.geometry;if(!g)return;const polys=g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];polys.forEach(pl=>{const ring=pl[0].map(([x,y])=>[y,x]);ring.pop();out.push({ring,subject:inside([lat,lng],ring)})})});return out}
+function inside(p,ring){let c=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if(((a[0]>p[0])!==(b[0]>p[0]))&&(p[1]<(b[1]-a[1])*(p[0]-a[0])/(b[0]-a[0])+a[1]))c=!c}return c}
+async function findAddr(a){if(!a.trim())return;const m=$('#srcmsg');if(m)m.textContent='Finding the property…';
+  try{const g=await geocode(a);q.map={...q.map,mode:'geo',addr:g.label||a,lat:g.lat,lng:g.lng,view:null,parcels:[]};if(!q.customer.address)q.customer.address=a;MV.v=null;MV.tileErr=0;MV.tileOk=0;
+    parcelsAt(g.lat,g.lng).then(ps=>{q.map.parcels=ps;if(m)m.textContent=ps.length?`County parcel lines loaded (${ps.length}). Yellow is this lot.`:'No parcel lines came back; measure from the imagery.';MV.v=fitView(MV.W,MV.H,true);MV.draw();saveSoon()}).catch(()=>{});
+    render();saveSoon()}
+  catch(e){MV.blocked=true;if(m)m.textContent='';renderBanner(true)}}
+
+/* ---------- rendering ---------- */
+const inp=(k,label,type='text',extra='')=>`<label>${label}<input id="f-${k.replace(/\./g,'-')}" data-k="${k}" type="${type}" value="${esc(getP(q,k))}" ${extra}></label>`;
+const sel=(k,label,opts,extra='')=>`<label>${label}<select id="f-${k.replace(/\./g,'-')}" data-k="${k}" ${extra}>${opts.map(([v,t])=>`<option value="${esc(v)}" ${String(getP(q,k))===String(v)?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`;
+const matOpts=()=>Object.entries(MAT).map(([k,m])=>[k,m.name]);
+const inboxCount=()=>quotes.filter(x=>x.origin==='self'&&x.status==='submitted').length;
+function renderRail(){const ss=steps();$('#rail').innerHTML=ss.map(([k,t],i)=>`<button type="button" data-step="${k}" aria-current="${k===step}"><span class="n">${k==='book'?'$':k==='inbox'?'✉':i+1}</span><span class="t">${t}</span>${k==='inbox'&&inboxCount()?`<span class="badge">${inboxCount()}</span>`:''}</button>`).join('')+
+  `<div class="truck" aria-hidden="true"><svg viewBox="0 0 180 90" width="100%"><g fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"><path d="M18 62 V44 H58 V28 H84 L92 44 H118 V62"/><path d="M118 46 H162 V62 H118"/><path d="M62 32 H80 L86 44 H62 Z"/></g><g fill="#a8743f" stroke="#fff" stroke-width="2"><circle cx="128" cy="40" r="8"/><circle cx="146" cy="40" r="8"/><circle cx="137" cy="28" r="8"/></g><g stroke="#fff" stroke-width="2.5" fill="#1f4d34"><circle cx="40" cy="66" r="13"/><circle cx="140" cy="66" r="13"/></g><g stroke="#fff" stroke-width="1"><path d="M40 53 V79 M27 66 H53 M31 57 L49 75 M49 57 L31 75"/><path d="M140 53 V79 M127 66 H153 M131 57 L149 75 M149 57 L131 75"/></g></svg><div class="small" style="color:#cfe0d3;text-align:center">Reliable fencing since 1955</div></div>`}
+function renderHead(){$('#m-office').setAttribute('aria-pressed',mode==='office');$('#m-cust').setAttribute('aria-pressed',mode==='cust');$('#open').hidden=$('#newq').hidden=false;
+  const sel=$('#open');const list=mode==='office'?quotes:quotes.filter(x=>x.id===q.id);
+  sel.innerHTML=mode==='office'?`<option value="">Open quote…</option>`+list.map(x=>`<option value="${esc(x.id)}" ${x.id===q.id?'selected':''}>${esc(x.number)} · ${esc(x.customer.name||'Untitled')} · ${esc(STATUS_N[x.status]||'Draft')}</option>`).join('')+`<option value="@yard">Example: backyard on demo lot</option><option value="@charter">Example: charter school gates</option>`:`<option value="">Your quote</option>`;
+  sel.hidden=mode!=='office';$('#newq').textContent=mode==='office'?'+ New quote':'Start over';
+  $('#qnum').textContent=mode==='office'?q.number:'Build your own fence quote';$('#qsub').textContent=mode==='office'?(q.customer.name||'New customer')+' · '+(STATUS_N[q.status]||'Draft')+(q.origin==='self'?' · from website':''):'Parker-D Fence Co. · Gastonia, NC · 704-864-7173';
+  $('#wrap').classList.toggle('cust',mode==='cust');$('.seg').hidden=LOCK;renderSync()}
+
+const V={};
+V.customer=()=>`<h1>Customer</h1><p class="lede">Typed once; it fills the proposal, the email and the text.</p>
+ <div class="card"><div class="grid">${inp('customer.name','Customer or company')}${inp('customer.attn','Attention')}${inp('customer.phone','Mobile phone','tel')}${inp('customer.email','Email','email')}${inp('customer.address','Project address')}${inp('customer.city','City, state, ZIP')}
+ ${sel('customer.type','Job type',[['Residential','Residential'],['Commercial','Commercial'],['HOA','HOA / multi-family'],['Athletic','Athletic field']])}${sel('customer.source','Lead source',[['Website form','Website form'],['Self-quote on website','Self-quote on website'],['Phone call','Phone call'],['Google','Google'],['Referral','Referral'],['Repeat customer','Repeat customer']])}${inp('date','Quote date','date')}</div></div>
+ <div class="card"><h3>Job notes</h3><label>Notes for the crew and the file<textarea id="f-notes" data-k="notes">${esc(q.notes)}</textarea></label></div>
+ <button class="btn sm" type="button" id="delq" style="color:var(--red);border-color:var(--red)">Delete this quote</button>`;
+V.map=()=>{const cust=mode==='cust';const m=q.map;const kind=m.mode;
+  return`<h1>${cust?'Draw your fence':'Map & measure'}</h1><p class="lede">${cust?'Find your home, then tap along the lot to place your fence posts. We measure every run from the county map for you.':'Satellite imagery with county parcel lines, measured to the inch. Draw the fence, drop the gates, and the takeoff updates as you go.'}</p>
+  <div class="src"><form id="addrform"><input id="addr" type="search" placeholder="Property address, e.g. 185 Mariposa Rd, Stanley NC" value="${esc(m.addr||q.customer.address||'')}" aria-label="Property address" autocomplete="street-address"><button class="btn pri" type="submit">Find</button></form>
+  <div class="row"><button class="btn sm" type="button" id="usedemo" ${kind==='demo'?'aria-pressed="true"':''}>Demo lot</button><label class="btn sm" for="gisup">GIS screenshot</label><input id="gisup" type="file" accept="image/*" hidden></div></div>
+  <div class="note" id="srcmsg" style="margin:-4px 0 8px">${kind==='geo'&&m.addr?esc(m.addr):kind==='demo'?'Illustrated demo lot (100\' × 180\'), drawn to scale at 4 px per foot. Live satellite loads when the app is hosted.':kind==='image'?(+m.ftPerPx?`GIS screenshot · scale ${(1/m.ftPerPx).toFixed(2)} px per foot`:'GIS screenshot · set the scale before drawing'):''}</div>
+  <div id="banner"></div>
+  <div class="mapbox" id="mapbox"><canvas aria-label="Map. Tap to place fence posts."></canvas>
+   <div class="mtools"><div class="tool" role="group" aria-label="Map tool"><button type="button" data-tool="move" aria-pressed="${MV.tool==='move'}">Move</button><button type="button" data-tool="draw" aria-pressed="${MV.tool==='draw'}">Fence</button><button type="button" data-tool="gate" aria-pressed="${MV.tool==='gate'}">Gate</button>${kind==='image'?`<button type="button" data-tool="cal" aria-pressed="${MV.tool==='cal'}">Scale</button>`:''}</div>
+   <div class="tool"><button type="button" id="mundo" aria-label="Undo">Undo</button><button type="button" id="mfit">Fit</button><button type="button" id="zin" aria-label="Zoom in">+</button><button type="button" id="zout" aria-label="Zoom out">−</button></div></div>
+   <div class="mhint"><div class="pill" id="mhelp"></div><div class="pill" id="mtotal"></div></div></div>
+  <div id="calbox"></div><div id="selbox" style="margin-top:12px"></div><div id="linebox"></div>
+  ${cust?`<div class="row" style="margin-top:6px"><button class="btn pri" type="button" data-step="style">Next: style & gates</button></div>`:''}`};
+function renderBanner(force){const b=$('#banner');if(!b)return;if(!(MV.blocked||force)||q.map.mode!=='geo'){b.innerHTML='';return}
+  b.innerHTML=`<div class="banner"><b>Satellite and county maps can't load in this preview.</b> The preview window blocks outside map servers. Once the app is hosted on Parker-D's own site, the address search, Esri satellite imagery and NC OneMap parcel lines load here. For now: <div class="row" style="margin-top:8px"><button class="btn sm pri" type="button" id="usedemo2">Use the demo lot</button><label class="btn sm" for="gisup">Upload a GIS screenshot</label></div></div>`}
+function renderCal(){const b=$('#calbox');if(!b)return;if(q.map.mode!=='image'){b.innerHTML='';return}const n=MV.cal.length;
+  b.innerHTML=`<div class="card" style="margin-top:12px"><h3>Scale</h3><p class="note" style="margin-top:0">Pick the Scale tool, tap both ends of a distance you trust (a lot line with its GIS dimension, or the map's scale bar), then type that distance. ${+q.map.ftPerPx?`Current scale: ${(1/q.map.ftPerPx).toFixed(2)} px per foot.`:''}</p>
+  <div class="row"><label style="flex:0 1 200px">Known distance, ft<input id="calft" type="number" min="0" step="0.1" placeholder="e.g. 100"></label><button class="btn pri" type="button" id="calset" style="margin-top:22px" ${n===2?'':'disabled'}>Set scale</button><span class="note" style="margin-top:22px">${n<2?`Tap ${2-n} more point${n===1?'':'s'} on the map`:'Two points marked'}</span></div></div>`}
+function renderSel(){const b=$('#selbox');if(!b)return;const kind=MAT[q.fence.material].kind;
+  if(MV.selGate!=null&&q.gates[MV.selGate]){const i=MV.selGate,g=q.gates[i],s=gateSpec(g,kind);
+    b.innerHTML=`<div class="gate sel"><div class="head"><b>Gate · ${ft(s.w)} ${GT[g.type].short}</b><button class="x" type="button" data-delgate="${i}" aria-label="Remove gate">×</button></div><div class="grid">${sel(`gates.${i}.type`,'Type',Object.entries(GT).map(([k,t])=>[k,t.name]))}${inp(`gates.${i}.width`,'Opening width, ft','number','min="2" step="0.5"')}${mode==='office'?sel(`gates.${i}.latch`,'Latch',Object.entries(LATCH).map(([k,t])=>[k,t.name])):''}</div><p class="note" style="margin:8px 0 0">Drag the gate on the map to slide it along the fence.</p></div>`;return}
+  if(MV.sel){const ln=q.map.lines[MV.sel.l];b.innerHTML=ln?`<div class="row card" style="padding:12px"><b>Post ${MV.sel.i+1} of line ${MV.sel.l+1}</b><span class="note">Drag it to adjust.</span><button class="btn sm" type="button" id="delv" style="margin-left:auto;color:var(--red);border-color:var(--red)">Delete post</button></div>`:'';return}
+  b.innerHTML=''}
+function renderLines(){const b=$('#linebox');if(!b)return;const L=q.map.lines||[];if(!L.length){b.innerHTML='';return}
+  b.innerHTML=`<div class="card"><h3>Measured lines</h3>${L.map((ln,li)=>{const n=ln.pts.length,m=ln.closed&&n>=3?n:n-1;const ls=[];for(let k=0;k<m;k++)ls.push(segFt(q,ln.pts[k],ln.pts[(k+1)%n]));const tot=ls.reduce((a,b)=>a+b,0);
+    return`<div class="row" style="justify-content:space-between;border-bottom:1px solid #edf1ee;padding:6px 0"><div><b>Line ${li+1}</b> · ${ft0(tot)}${ln.closed?' · closed loop':''}<div class="chips" style="margin-top:4px">${ls.map((x,k)=>`<span class="chip">Run ${k+1}: ${ft(Math.round(x*2)/2)}</span>`).join('')}</div></div><button class="btn sm" type="button" data-delline="${li}">Delete line</button></div>`}).join('')}
+    <p class="note" style="margin-bottom:0">Each line's ends get terminal posts; every bend is a corner post with its extra fittings. Lengths follow the ground plan, so steep slopes run a little longer in the field.</p></div>`}
+V.fence=()=>{const m=MAT[q.fence.material];const R=calc(q,q.fence.material);const G=geom(q);
+ return`<h1>Fence & runs</h1><p class="lede">${G.fromMap?'Runs come straight from the map. Pick the fence and the ground.':'No map drawing on this quote, so type the runs. Each new run is a corner.'}</p>
+ ${G.fromMap?'':`<div class="card"><h3>Describe the job</h3><label>Say or type it the way you'd write it on the pad<textarea id="nl" placeholder="e.g. 240 ft of 6' galv chain link, 2 corners, 12' double drive gate, tear out old fence"></textarea></label>
+ <div class="row" style="margin-top:10px"><button class="btn pri" type="button" id="nlgo">Fill in the quote</button><button class="btn" type="button" id="mic" ${DICT?'':'hidden'}>Dictate</button><span class="note" id="nlmsg">${SAMPLE?'Claude reads the notes and sets the fields below.':'Quick parser: footage, height, material, corners and gates.'}</span></div></div>`}
+ <div class="card"><div class="grid">${sel('fence.material','Fence type',matOpts())}${sel('fence.height','Height',m.heights.map(h=>[h,h+' ft']))}${inp('fence.spacing','Post spacing, ft','number',`min="4" max="12" step="0.5" placeholder="${m.spacing} (standard)"`)}${sel('fence.terrain','Ground',Object.entries(TERRAIN).map(([k,t])=>[k,t.name]))}</div></div>
+ <div class="card"><h3>Runs</h3>${G.fromMap?`<div class="chips">${G.runs.map((x,k)=>`<span class="chip">Run ${k+1}: ${ft(Math.round(x*2)/2)}</span>`).join('')}</div><p class="note">Edit on the <button class="btn sm" type="button" data-step="map">map</button></p>`:
+ `<div class="runs">${q.fence.runs.map((r,i)=>`<div class="run"><b>Run ${i+1}</b><input type="number" inputmode="decimal" min="0" step="0.5" id="run-${i}" data-run="${i}" value="${esc(r.len)}" aria-label="Run ${i+1} length in feet"><span class="turn">${i<q.fence.runs.length-1?'ft, then corner':'ft'}</span><button class="x" type="button" data-delrun="${i}" aria-label="Remove run ${i+1}">×</button></div>`).join('')}</div>
+ <div class="row"><button class="btn" type="button" id="addrun">+ Add run (turn a corner)</button><label class="check"><input type="checkbox" data-k="fence.closed" id="f-closed" ${q.fence.closed?'checked':''}>Closed loop</label></div>`}
+ <div class="chips" style="margin-top:12px"><span class="chip">${ft0(R.fenceFt)} of fence</span><span class="chip">${R.corners} corner${R.corners===1?'':'s'}</span><span class="chip">${R.ends} end post${R.ends===1?'':'s'}</span><span class="chip">${R.line} line posts @ ${R.sp}'</span><span class="chip">${R.gates} gate${R.gates===1?'':'s'}</span></div></div>
+ <div class="card"><h3>Existing fence</h3><div class="grid">${inp('fence.removal','Tear out, ft','number','min="0" step="1"')}<label class="check" style="margin-top:22px"><input type="checkbox" data-k="fence.haul" id="f-haul" ${q.fence.haul?'checked':''}>Haul away and dispose</label></div></div>`};
+V.gates=()=>{const kind=MAT[q.fence.material].kind;const G=geom(q);const runOpts=[[-1,'Stand-alone opening (no fence)']].concat(q.fence.runs.map((r,i)=>[i,`In run ${i+1} (${ft(+r.len||0)})`]));
+ return`<h1>Gates</h1><p class="lede">Post sizes, hinges and latches pick themselves from the leaf width. ${G.fromMap?'Gates placed on the map show where they sit.':''}</p>
+ ${q.gates.map((g,i)=>{const s=gateSpec(g,kind);const r=G.runOf(g);return`<div class="gate"><div class="head"><b>Gate ${i+1} · ${ft(s.w)} ${GT[g.type].short}</b><button class="x" type="button" data-delgate="${i}" aria-label="Remove gate ${i+1}">×</button></div>
+ <div class="grid">${sel(`gates.${i}.type`,'Type',Object.entries(GT).map(([k,t])=>[k,t.name]))}${inp(`gates.${i}.width`,'Opening width, ft','number','min="0" step="0.5"')}
+ ${g.line!=null?`<label>Location<input value="On the map: line ${g.line+1}, run ${r+1}" disabled></label>`:sel(`gates.${i}.run`,'Location',runOpts)}${sel(`gates.${i}.latch`,'Latch',Object.entries(LATCH).map(([k,t])=>[k,t.name]))}
+ ${kind==='cl'?sel(`gates.${i}.hinge`,'Hinge post',[['auto','Auto by leaf width'],['2_875','2-7/8" OD'],['4','4" SCH 40'],['6','6" SCH 40']]):''}${inp(`gates.${i}.qty`,'How many','number','min="1" step="1"')}</div>
+ ${g.type==='single'?`<label class="check"><input type="checkbox" data-k="gates.${i}.shared" id="f-shared-${i}" ${g.shared?'checked':''}>One leaf closes two openings (adds a second latch post)</label>`:''}
+ <p class="note" style="margin:8px 0 0">${s.leaves} lea${s.leaves>1?'ves':'f'} of ${ft(s.leaf)} · ${s.leaves}× ${esc(POSTNAME[s.hp])}${s.latchPosts?` · ${s.latchPosts}× ${esc(POSTNAME[s.lp])} latch`:''} · ${HINGE[s.hcls].name.toLowerCase()} · ${LATCH[s.latch].name.toLowerCase()}${s.dbl?' + center stop':''}</p></div>`}).join('')}
+ <div class="row"><button class="btn pri" type="button" data-addgate="walk">+ Walk gate</button><button class="btn" type="button" data-addgate="single">+ Single drive</button><button class="btn" type="button" data-addgate="double">+ Double drive</button>${G.fromMap?'<span class="note">or use the Gate tool on the map</span>':''}</div>`};
+V.price=()=>{const R=calc(q,q.fence.material),U=calc(q,q.upgrade);
+ return`<h1>Price</h1><p class="lede">Cost comes from the price book. He sets the markup; the customer only ever sees totals.</p>
+ <div class="card"><h3>Markup</h3><div class="range"><input type="range" min="0" max="80" step="1" id="f-markup" data-k="markup" value="${esc(q.markup)}" aria-label="Markup percent"><b id="mkv">${esc(q.markup)}%</b></div><p class="note" id="mkn">Gross margin ${(R.margin*100).toFixed(1)}% · ${money(R.price-R.cost)} over cost</p></div>
+ <div class="card"><h3>Two options for the customer</h3><div class="grid">${sel('fence.material','Option 1 (quoted)',matOpts())}${sel('upgrade','Option 2 (upgrade)',matOpts())}</div>
+ <div class="scroll"><table class="take" style="margin-top:12px"><tr class="g"><td>Line</td><td class="q">Option 1</td><td class="q">Option 2</td></tr>
+ <tr><td>Materials</td><td class="q">${money(R.mat)}</td><td class="q">${money(U.mat)}</td></tr><tr><td>Labor</td><td class="q">${money(R.labor)}</td><td class="q">${money(U.labor)}</td></tr><tr><td>Cost</td><td class="q">${money(R.cost)}</td><td class="q">${money(U.cost)}</td></tr>
+ <tr><td><b>Customer price</b></td><td class="q">${money(R.price)}</td><td class="q">${money(U.price)}</td></tr><tr><td>Deposit at ${PB.deposit}%</td><td class="q">${money(R.price*PB.deposit/100)}</td><td class="q">${money(U.price*PB.deposit/100)}</td></tr></table></div></div>`};
+V.proposal=()=>{if(!q.mapImg&&(q.map.lines||[]).length)captureMap();const R=calc(q,q.fence.material),U=calc(q,q.upgrade),ch=q.choice===2?U:R;const c=q.customer;
+ const pend=q.origin==='self'&&q.status==='submitted';
+ return`<h1>Proposal & send</h1><div class="steps">${STATUS.map(s=>`<span class="${STATUS.indexOf(s)<=STATUS.indexOf(q.status||'draft')?'on':''}">${STATUS_N[s]}</span>`).join('')}</div>
+ ${pend?`<div class="banner" style="margin-top:12px"><b>Website request from ${esc(c.name||'a customer')}.</b> Check the drawing and the price, then approve to turn it into a proposal you send. <div class="row" style="margin-top:8px"><button class="btn sm" type="button" data-step="map">Check the map</button><button class="btn sm pri" type="button" id="approve">Approve</button></div></div>`:''}
+ <div class="card" style="margin-top:14px"><h3>Send it</h3><div class="grid">${inp('customer.email','Customer email','email','placeholder="name@example.com"')}${inp('customer.phone','Customer mobile','tel','placeholder="704-555-0100"')}</div>
+ <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="mkemail" ${pend?'disabled':''}>Write the email</button><button class="btn pri" type="button" id="mktext" ${pend?'disabled':''}>Write the text</button><button class="btn" type="button" id="pdf">Download PDF</button><button class="btn oak" type="button" id="share" hidden>Share PDF…</button></div>
+ <div id="compose"></div></div>
+ <div class="row" style="justify-content:space-between;margin:6px 0 12px"><h3 class="slab" style="font-size:22px">What the customer sees</h3><button class="btn" type="button" id="copy">Copy as text</button></div>
+ <div class="paper" id="paper">${paper(true)}</div>`};
+V.inbox=()=>{const reqs=quotes.filter(x=>x.origin==='self');
+ return`<h1>Web requests</h1><p class="lede">Self-built quotes from the website land here. Check the drawing, approve the same day, and send the proposal with a deposit link.</p>${API.authed?'<button class="btn sm" type="button" id="syncnow" style="margin-bottom:12px">Check for new requests</button>':''}
+ <div class="inbox">${reqs.length?reqs.map(x=>{const R=calc(x,x.fence.material);return`<div class="card req"><div><b>${esc(x.customer.name||'Unnamed')}</b> <span class="chip ${x.status==='submitted'?'oak':''}">${STATUS_N[x.status]||'Draft'}</span><div class="note">${esc(x.customer.address)} ${esc(x.customer.city)} · ${esc(x.customer.phone)} ${esc(x.customer.email)}</div>
+  <div class="chips" style="margin-top:6px"><span class="chip">${ft0(R.fenceFt)} ${esc(MAT[x.fence.material].short)}, ${R.h}'</span><span class="chip">${R.gates} gate${R.gates===1?'':'s'}</span><span class="chip">Estimate ${money(R.price)}</span>${x.submittedAt?`<span class="chip">${esc(ago(x.submittedAt))}</span>`:''}</div>${x.notes?`<div class="note" style="margin-top:6px">${esc(x.notes)}</div>`:''}</div>
+  <div class="row"><button class="btn" type="button" data-review="${esc(x.id)}">Review</button>${x.status==='submitted'?`<button class="btn pri" type="button" data-approve="${esc(x.id)}">Approve</button>`:''}</div></div>`}).join(''):'<div class="card">No website requests yet. Switch to Customer self-quote at the top to try one.</div>'}</div>`};
+V.book=()=>`<h1>Prices & settings</h1><p class="lede">His costs, not customer prices. Sample numbers until his supplier's sheet goes in; every quote updates.</p>
+ ${API.ok?`<div class="card"><h3>Office sync</h3><p class="note" style="margin-top:0">Status: <b id="syncstate"></b>. Quotes, prices and website requests sync through Parker-D's Cloudflare database. Each device asks for the office PIN once.</p><div class="row"><button class="btn pri" type="button" id="syncnow">Sync now</button><button class="btn" type="button" id="pinchange">${API.authed?'Change PIN on this device':'Enter PIN'}</button></div></div>`:''}
+ <div class="card"><h3>Sending</h3><div class="grid">${['rep','link','esriKey'].map(k=>`<label>${{rep:'Sign emails as',link:'Proposal link prefix',esriKey:'ArcGIS API key (optional)'}[k]}<input data-set="${k}" id="set-${k}" value="${esc(SET[k])}" ${k==='esriKey'?'type="password" autocomplete="off"':''}></label>`).join('')}</div><p class="note">The free Esri imagery works for testing; for the live business site, a free ArcGIS Location Platform key covers 2 million tiles a month.</p></div>
+ ${PBL.map(([g,items])=>`<div class="card"><h3>${g}</h3><div class="book">${items.map(([k,t])=>`<label>${esc(t)}<input type="number" step="0.01" min="0" data-pb="${k}" id="pb-${k}" value="${esc(PB[k])}"></label>`).join('')}</div></div>`).join('')}
+ <div class="card"><h3>Backup</h3><p class="note" style="margin-top:0">Quotes and prices are saved on this device. Download a backup every week or so, and use Restore to move everything to another iPad or computer.</p><div class="row"><button class="btn pri" type="button" id="backup">Download backup</button><label class="btn" for="restore">Restore from backup</label><input id="restore" type="file" accept=".json,application/json" hidden></div></div>
+ <div class="row"><button class="btn" type="button" id="pbreset">Reset to sample prices</button><button class="btn" type="button" id="wipe">Clear this device</button></div>`;
+/* customer views */
+V.style=()=>{const R=calc(q,q.fence.material);const kind=MAT[q.fence.material].kind;
+ return`<h1>Style & gates</h1><p class="lede">Pick the fence you want. Prices update as you go.</p>
+ <div class="styles" role="group" aria-label="Fence style">${Object.entries(MAT).map(([k,m])=>`<button type="button" class="style" data-mat="${k}" aria-pressed="${q.fence.material===k}"><div class="sw ${k}"></div>${esc(m.name)}<div class="note" style="font-weight:400">${esc(BLURB[k])}</div><div class="slab" style="font-size:20px;color:var(--green);margin-top:4px">${money(calc(q,k).price)}</div></button>`).join('')}</div>
+ <div class="card" style="margin-top:16px"><div class="grid">${sel('fence.height','Height',MAT[q.fence.material].heights.map(h=>[h,h+' ft']))}${sel('fence.terrain','Your yard is',Object.entries(TERRAIN).map(([k,t])=>[k,t.name]))}${inp('fence.removal','Old fence to remove, ft (0 if none)','number','min="0" step="1"')}</div></div>
+ <div class="card"><h3>Gates</h3>${q.gates.length?q.gates.map((g,i)=>`<div class="row" style="border-bottom:1px solid #edf1ee;padding:6px 0"><b style="flex:1">Gate ${i+1}</b>${sel(`gates.${i}.type`,'',Object.entries(GT).map(([k,t])=>[k,t.name]),'aria-label="Gate type"')}${inp(`gates.${i}.width`,'','number','min="3" step="1" aria-label="Gate width, ft" style="width:90px"')}<span class="note">ft</span><button class="x" type="button" data-delgate="${i}" aria-label="Remove gate">×</button></div>`).join(''):'<p class="note">No gates yet. Use the Gate tool on the map to tap where one goes.</p>'}
+ <button class="btn sm" type="button" data-step="map" style="margin-top:10px">Back to the map</button></div>
+ <div class="row"><button class="btn pri" type="button" data-step="estimate">See my estimate</button></div>`};
+V.estimate=()=>{const R=calc(q,q.fence.material);if(custDone)return`<h1>Thanks, we have it.</h1><p class="lede">Your fence plan is with Parker-D. We review requests the same business day and send a confirmed proposal you can sign and pay online.</p><div class="card"><div class="kv"><span>Request</span><span>${esc(q.number)}</span><span>Estimate</span><span>${money(R.price)}</span><span>Fence</span><span>${ft0(R.fenceFt)} ${esc(MAT[q.fence.material].short)}</span></div><p class="note">Questions? Call or text 704-864-7173.</p><button class="btn pri" type="button" id="custnew">Start another quote</button></div>`;
+ return`<h1>Your estimate</h1><p class="lede">Based on what you drew. Parker-D checks every plan and confirms the final price the same business day.</p>
+ <div class="card"><div class="slab" style="font-size:56px;color:var(--green)">${money(R.price)}</div><div class="note">${ft0(R.fenceFt)} of ${R.h}' ${esc(MAT[q.fence.material].short)} · ${R.gates} gate${R.gates===1?'':'s'} · installed, concrete-set posts</div>${q.mapImg?`<div class="fig"><img src="${q.mapImg}" alt="Your fence plan on the map"></div>`:''}</div>
+ <div class="card"><h3>Where should we send it?</h3><div class="grid">${inp('customer.name','Your name')}${inp('customer.phone','Mobile phone','tel')}${inp('customer.email','Email','email')}${inp('customer.address','Street address')}${inp('customer.city','City, ZIP')}</div>
+ <label style="margin-top:12px">Anything we should know? (dogs, slopes, HOA rules, timing)<textarea data-k="notes" id="f-notes">${esc(q.notes)}</textarea></label>
+ <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="submitq">Send my plan for approval</button><span class="note">No payment now. A deposit is only asked for on the confirmed proposal.</span></div></div>`};
+function ago(iso){const m=Math.round((Date.now()-new Date(iso))/6e4);return m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'}
+
+function scope(R,matKey){const m=MAT[matKey],k=m.kind,out=[];
+  if(R.fenceFt>0){out.push(`Install ${ft0(R.fenceFt)} of ${R.h}' ${m.short} fence${R.fromMap?', measured on county GIS':''}, ${R.corners?`${R.corners} corner${R.corners>1?'s':''}, `:''}posts about ${R.sp}' on center.`);
+    out.push(k==='cl'?'2-3/8" line posts and 2-7/8" terminal posts set in concrete; 1-5/8" top rail; bottom tension wire; 9 ga fabric.':k==='wood'?`4×4 pressure-treated posts set in concrete; ${R.h>=6?3:2} rails per section; 1×6 dog-ear pickets.`:k==='vinyl'?`5×5 vinyl posts set in concrete with caps; ${R.h}'×8' privacy panels.`:`Posts set in concrete; ${R.h}'×6' black powder-coated panels.`)}
+  q.gates.forEach(g=>{const s=gateSpec(g,k);if(!s.w)return;out.push(`${s.qty>1?s.qty+' × ':''}${ft(s.w)} ${GT[g.type].short}${s.shared?' (one leaf closes two openings)':''} on ${s.leaves>1?'two ':''}${SIZE[s.hp]} hinge post${s.leaves>1?'s':''}${s.latchPosts?` and ${s.latchPosts>1?'two ':''}${SIZE[s.lp]} latch post${s.latchPosts>1?'s':''}`:''}; ${HINGE[s.hcls].name.toLowerCase()}, ${LATCH[s.latch].name.toLowerCase()}.`)});
+  if(+q.fence.removal)out.push(`Remove ${ft0(+q.fence.removal)} of existing fence${q.fence.haul?' and haul away':''}.`);
+  if(q.fence.terrain!=='flat')out.push(`Includes allowance for ${TERRAIN[q.fence.terrain].name.toLowerCase()} ground.`);
+  out.push('811 utility locate called before digging. Fence follows the lay of the land unless noted.');return out}
+const TERMS=['This proposal reflects the project details and site conditions known or visible when prepared.','Work or materials not listed are excluded unless added in writing and approved by both parties; approved changes may affect price and schedule.','Customer is responsible for identifying HOA approvals, property lines, easements, restrictions and private underground items such as irrigation or invisible fencing, unless agreed otherwise in writing.','Installation dates are estimates and may be affected by weather, material availability, site conditions or other causes outside our control.','Parker-D may charge additional costs for unusual ground conditions that hinder installation.'];
+function layoutSVG(W,H){const kind=MAT[q.fence.material].kind;const sol=q.gates.filter(g=>g.line==null);if(!sol.length)return'';const bw=W/sol.length;let o='';
+  sol.forEach((g,k)=>{const sp=gateSpec(g,kind);const cx=bw*k+bw/2,half=Math.min(bw*.38,H*.35),a=cx-half,b=cx+half,yy=H*.7;o+=`<line x1="${a-14}" y1="${yy}" x2="${b+14}" y2="${yy}" stroke="#9aa69e" stroke-width="2" stroke-dasharray="3 5"/>`;
+    if(sp.dbl)o+=`<path d="M${a} ${yy} L${a} ${yy-half} M${b} ${yy} L${b} ${yy-half}" stroke="#a8743f" stroke-width="2.5"/><path d="M${a} ${yy-half} A${half} ${half} 0 0 1 ${cx} ${yy} M${b} ${yy-half} A${half} ${half} 0 0 0 ${cx} ${yy}" fill="none" stroke="#a8743f" stroke-dasharray="4 4"/>`;
+    else{const r=Math.min(2*half,H*.55);o+=`<path d="M${a} ${yy} L${a} ${yy-r}" stroke="#a8743f" stroke-width="2.5"/><path d="M${a} ${yy-r} A${r} ${r} 0 0 1 ${a+r} ${yy}" fill="none" stroke="#a8743f" stroke-dasharray="4 4"/>`}
+    o+=`<circle cx="${a}" cy="${yy}" r="6" fill="#a8743f"/><circle cx="${b}" cy="${yy}" r="6" fill="#a8743f"/><text x="${cx}" y="${yy+24}" text-anchor="middle" font-size="14" font-weight="700" fill="#17211b">${esc(ft(sp.w))} ${sp.dbl?'double':sp.shared?'shared leaf':'single'}</text>`});
+  return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gate layout" font-family="Public Sans, sans-serif">${o}</svg>`}
+function paper(live){const R=calc(q,q.fence.material),U=calc(q,q.upgrade),c=q.customer,dep=PB.deposit;const canPay=live&&q.origin!=='self'||live&&['approved','sent','signed','paid'].includes(q.status);
+  const opt=(i,mk,r)=>`<label class="opt ${q.choice===i?'sel':''}"><input type="radio" name="choice" value="${i}" ${q.choice===i?'checked':''} ${live?'':'disabled'} style="width:18px;height:18px;min-height:0;margin:0 8px 0 0">Option ${i} · ${esc(MAT[mk].name)}<div class="slab">${money(r.price)}</div><div class="small">${money(r.price*dep/100)} deposit · ${money(r.price*(1-dep/100))} at completion</div></label>`;
+  const ch=q.choice===2?U:R;
+  return`<div class="ph"><img src="${LOGO_W}" alt="Parker-D Fence Co."><div class="addr">526 N. Broad St., Gastonia, NC 28054<br>704-864-7173 · parkerdfence.com</div></div><div class="ptrim"></div>
+  <div class="pb"><h2>Project proposal</h2><div class="small">${esc(q.number)} · ${esc(q.date)} · valid 30 days</div>
+  <h4>Prepared for</h4><div class="two"><div><b>${esc(c.name||'Customer')}</b>${c.attn?`<br>Attn: ${esc(c.attn)}`:''}<br>${esc(c.address)}${c.city?`<br>${esc(c.city)}`:''}</div><div>${esc(c.phone)}${c.email?`<br>${esc(c.email)}`:''}<br>${esc(c.type)} project</div></div>
+  <h4>Scope of work</h4><ul>${scope(R,q.fence.material).map(s=>`<li>${esc(s)}</li>`).join('')}</ul>
+  ${q.mapImg?`<h4>Fence plan</h4><div class="fig"><img src="${q.mapImg}" alt="Fence plan drawn on the property map"></div><p class="small">Measured on ${q.map.mode==='geo'?'satellite imagery and NC OneMap county parcel lines':q.map.mode==='image'?'the county GIS map':'the property map'}. Yellow: lot lines. Green: new fence. Orange: gates.</p>`:layoutSVG(680,200)?`<h4>Gate layout</h4><div class="fig">${layoutSVG(680,200)}</div>`:''}
+  <h4>Your options</h4><div class="opts">${opt(1,q.fence.material,R)}${opt(2,q.upgrade,U)}</div>
+  <p class="small">${dep}% deposit due when signed; balance due on completion. A 3% convenience fee applies to card payments. Cash, check or card accepted; financing available.</p>
+  <h4>Terms</h4><ul class="small">${TERMS.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>
+  <h4>Acceptance</h4><p class="small" style="margin-top:0">By signing, the customer accepts the scope, pricing and terms above for the option selected and authorizes Parker-D Fence Co. to proceed.</p>
+  ${live?`<canvas class="sig" id="sig" aria-label="Signature pad"></canvas><div class="row" style="margin-top:8px"><label style="flex:1">Printed name<input id="f-signer" data-k="signer" value="${esc(q.signer)}"></label><button class="btn" type="button" id="sigclear" style="margin-top:22px">Clear signature</button></div>
+   ${canPay?`<div class="row" style="margin-top:16px">${q.paid?`<span class="chip" style="font-size:16px">Deposit of ${money(q.paid)} paid · ${esc(q.paidAt||'')}</span>`:`<button class="btn pri" type="button" id="paydep" style="min-height:52px;font-size:18px">Pay ${money(ch.price*dep/100)} deposit</button><span class="small">Apple Pay, Google Pay or card</span>`}</div>`:''}`:''}
+  </div>`}
+function renderTicket(){const R=calc(q,q.fence.material),U=calc(q,q.upgrade);
+  if(mode==='cust'){$('#ticket').innerHTML=`<div class="lbl">Your estimate · ${esc(MAT[q.fence.material].name)}, ${R.h}'</div><div class="tot">${money(R.price)}</div><div class="kv"><span>Fence</span><span>${ft0(R.fenceFt)}</span><span>Gates</span><span>${R.gates}</span><span>Corners</span><span>${R.corners}</span></div><p class="note">Includes posts set in concrete, all hardware and installation. Parker-D confirms the final price the same business day.</p>${q.mapImg?`<div class="fig"><img src="${q.mapImg}" alt="Your plan"></div>`:''}`;$('#bartot').textContent=money(R.price);$('#barlbl').textContent='Your estimate';return}
+  const groups={};R.lines.forEach(l=>(groups[l.grp]=groups[l.grp]||[]).push(l));
+  $('#ticket').innerHTML=`<div class="lbl">Option 1 · ${esc(MAT[q.fence.material].name)}, ${R.h}'</div><div class="tot">${money(R.price)}</div>
+   <div class="kv"><span>Option 2 · ${esc(MAT[q.upgrade].name)}</span><span>${money(U.price)}</span><span>Deposit ${PB.deposit}%</span><span>${money(R.price*PB.deposit/100)}</span></div>
+   ${ownerView?`<div class="owner kv" style="margin:0"><span>Materials</span><span>${money(R.mat)}</span><span>Labor</span><span>${money(R.labor)}</span><span>Cost</span><span>${money(R.cost)}</span><span>Margin</span><span>${(R.margin*100).toFixed(1)}%</span></div>`:''}
+   <label class="check"><input type="checkbox" id="ownerv" ${ownerView?'':'checked'}>Customer is looking (hide costs)</label>
+   <div class="chips"><span class="chip">${ft0(R.fenceFt)} fence</span><span class="chip">${R.corners} corners</span><span class="chip">${R.gates} gates</span><span class="chip">${R.conc} bags concrete</span></div>
+   <details ${innerWidth>900?'open':''} style="margin-top:8px"><summary>Material takeoff · ${R.lines.filter(l=>l.grp!=='Labor').length} items</summary><table class="take">${Object.entries(groups).map(([g,ls])=>`<tr class="g"><td colspan="${ownerView?3:2}">${esc(g)}</td></tr>`+ls.map(l=>`<tr><td>${esc(l.item)}</td><td class="q">${(Math.round(l.qty*10)/10).toLocaleString()} ${esc(l.unit)}</td>${ownerView?`<td class="m">${money(l.total)}</td>`:''}</tr>`).join('')).join('')}</table></details>`;
+  $('#bartot').textContent=money(R.price);$('#barlbl').textContent='Job total';const mkn=$('#mkn');if(mkn)mkn.textContent=`Gross margin ${(R.margin*100).toFixed(1)}% · ${money(R.price-R.cost)} over cost`}
+function render(){if(!steps().some(s=>s[0]===step))step=steps()[0][0];renderHead();renderRail();$('#main').innerHTML=V[step]();renderTicket();
+  if(step==='map'){MV.mount();renderBanner();renderCal();renderSel();renderLines()}else if(MV.ro){MV.ro.disconnect();MV.ro=null;MV.cv=null}
+  if(step==='proposal'){sigInit();if(navigator.canShare){try{if(navigator.canShare({files:[new File([new Uint8Array(1)],'x.pdf',{type:'application/pdf'})]}))$('#share').hidden=false}catch(e){}}}}
+
+/* ---------- signature ---------- */
+function sigInit(){const cv=$('#sig');if(!cv)return;const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;cv.width=r.width*dpr;cv.height=r.height*dpr;const x=cv.getContext('2d');x.scale(dpr,dpr);x.lineWidth=2.4;x.lineCap='round';x.strokeStyle='#17211b';
+  if(q.signature){const im=new Image();im.onload=()=>x.drawImage(im,0,0,r.width,r.height);im.src=q.signature}else{x.fillStyle='#9fb3a6';x.font='15px "Public Sans",sans-serif';x.fillText('Customer signs here with a finger',14,26)}
+  let down=false,last=null;const P=e=>{const b=cv.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]};
+  cv.onpointerdown=e=>{if(!q.signature&&!cv._used){x.clearRect(0,0,r.width,r.height);cv._used=1}down=true;last=P(e);cv.setPointerCapture(e.pointerId)};
+  cv.onpointermove=e=>{if(!down)return;const p=P(e);x.beginPath();x.moveTo(...last);x.lineTo(...p);x.stroke();last=p};
+  cv.onpointerup=()=>{if(!down)return;down=false;q.signature=cv.toDataURL('image/png');setStatus('signed');saveSoon()}}
+
+/* ---------- email / text ---------- */
+function msgs(){const R=calc(q,q.fence.material),U=calc(q,q.upgrade),c=q.customer,first=(c.attn||c.name||'').split(/[ &/]/)[0]||'there';const link=SET.link+q.number;const where=[c.address,c.city].filter(Boolean).join(', ');
+  const what=R.fenceFt>0?`${ft0(R.fenceFt)} of ${R.h}' ${MAT[q.fence.material].short} fence${R.gates?` with ${R.gates} gate${R.gates>1?'s':''}`:''}`:`${R.gates} gate${R.gates>1?'s':''}`;
+  return{subject:`Your Parker-D Fence proposal ${q.number}: ${what}`,
+   body:`Hi ${first},\n\nThanks for the chance to quote your fence${where?' at '+where:''}. Your proposal is attached: ${what}, measured on the county map.\n\nOption 1, ${MAT[q.fence.material].name}: ${money(R.price)}\nOption 2, ${MAT[q.upgrade].name}: ${money(U.price)}\n\nA ${PB.deposit}% deposit holds your spot on the schedule; the balance is due when the job is done. You can pick an option, sign and pay the deposit online here:\n${link}\n\nThe proposal is good for 30 days. Call or text with any questions.\n\n${SET.rep}\nParker-D Fence Co. · 704-864-7173`,
+   sms:`Parker-D Fence: your proposal ${q.number} is ready. ${what}: Option 1 ${money(R.price)}, Option 2 ${money(U.price)}. Review, sign and pay the deposit: ${link}  Questions? 704-864-7173`}}
+function compose(kind){const M=msgs(),c=q.customer,box=$('#compose');const to=kind==='email'?c.email:c.phone;
+  if(!to){toast(kind==='email'?'Add the customer email first':'Add the customer mobile number first');$(kind==='email'?'#f-customer-email':'#f-customer-phone').focus();return}
+  const href=kind==='email'?`mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(M.subject)}&body=${encodeURIComponent(M.body)}`:`sms:${encodeURIComponent(to.replace(/[^\d+]/g,''))}?&body=${encodeURIComponent(M.sms)}`;
+  box.innerHTML=`<div class="mail" style="margin-top:14px"><div class="h"><b>To:</b> ${esc(to)}${kind==='email'?`<br><b>Subject:</b> ${esc(M.subject)}<br><b>Attach:</b> Parker-D-Proposal-${esc(q.number)}.pdf`:''}</div><textarea id="msgbody" aria-label="Message">${esc(kind==='email'?M.body:M.sms)}</textarea></div>
+   <div class="row" style="margin-top:10px"><a class="btn pri" id="openapp" href="${esc(href)}" target="_blank" rel="noopener">${kind==='email'?'Open in Mail':'Open in Messages'}</a><button class="btn" type="button" id="copymsg">Copy message</button>${kind==='email'?'<button class="btn" type="button" id="pdf2">Download PDF to attach</button>':''}</div>
+   <p class="small">${kind==='email'?'Mail opens with the message filled in; add the downloaded PDF and press Send. On the hosted iPad app, Share PDF opens Mail or Messages with the PDF already attached.':'Messages opens with the text filled in. The link opens the proposal, where they sign and pay.'} The link is a placeholder until the proposal pages are hosted.</p>`;
+  q.lastMsg=kind;logEv('composed '+kind)}
+
+/* ---------- PDF (pages drawn on canvas, packed as a PDF with JPEG pages) ---------- */
+function loadImg(src){return new Promise(r=>{if(!src)return r(null);const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src})}
+async function proposalPages(){const W=1275,H=1650,M=80;const pages=[];let cv,c,y;const R=calc(q,q.fence.material),U=calc(q,q.upgrade),cu=q.customer,dep=PB.deposit;
+  const logo=await loadImg(LOGO_W),map=await loadImg(q.mapImg),sig=await loadImg(q.signature);let svgImg=null;if(!q.mapImg&&layoutSVG(680,200)){svgImg=await loadImg('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(layoutSVG(680,200).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ')))}
+  const SL='"Zilla Slab", Georgia, serif',SN='"Public Sans", Helvetica, Arial, sans-serif';
+  const newPage=()=>{cv=document.createElement('canvas');cv.width=W;cv.height=H;c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,W,H);pages.push(cv);
+    c.fillStyle='#1f4d34';c.fillRect(0,0,W,pages.length===1?190:70);c.fillStyle='#a8743f';c.fillRect(0,pages.length===1?190:70,W,10);
+    if(pages.length===1){if(logo)c.drawImage(logo,M,30,260,130);c.fillStyle='#fff';c.font=`22px ${SN}`;c.textAlign='right';c.fillText('526 N. Broad St., Gastonia, NC 28054',W-M,90);c.fillText('704-864-7173 · parkerdfence.com',W-M,124);c.textAlign='left';y=270}
+    else{c.fillStyle='#fff';c.font=`600 24px ${SN}`;c.fillText(`Parker-D Fence Co. · Proposal ${q.number} · page ${pages.length}`,M,45);y=140}};
+  const need=h=>{if(y+h>H-M)newPage()};
+  const wrap=(t,x,maxW,font,lh,col)=>{c.font=font;c.fillStyle=col||'#17211b';const words=String(t).split(' ');let line='';const out=[];words.forEach(w=>{const tt=line?line+' '+w:w;if(c.measureText(tt).width>maxW&&line){out.push(line);line=w}else line=tt});if(line)out.push(line);out.forEach(l=>{need(lh);c.fillText(l,x,y);y+=lh})};
+  const head=t=>{need(70);y+=18;c.font=`700 22px ${SN}`;c.fillStyle='#1f4d34';c.fillText(t.toUpperCase(),M,y);y+=12;c.fillStyle='#e4eee7';c.fillRect(M,y,W-2*M,3);y+=34};
+  newPage();c.font=`700 56px ${SL}`;c.fillStyle='#17211b';c.fillText('Project proposal',M,y);y+=42;c.font=`24px ${SN}`;c.fillStyle='#5a6a60';c.fillText(`${q.number} · ${q.date} · valid 30 days`,M,y);y+=30;
+  head('Prepared for');const y0=y;wrap(cu.name||'Customer',M,520,`700 26px ${SN}`,34);if(cu.attn)wrap('Attn: '+cu.attn,M,520,`26px ${SN}`,34);wrap(cu.address,M,520,`26px ${SN}`,34);if(cu.city)wrap(cu.city,M,520,`26px ${SN}`,34);const y1=y;y=y0;[cu.phone,cu.email,cu.type+' project'].filter(Boolean).forEach(t=>wrap(t,W/2+20,500,`26px ${SN}`,34));y=Math.max(y,y1);
+  head('Scope of work');scope(R,q.fence.material).forEach(s=>{need(34);c.fillStyle='#1f4d34';c.beginPath();c.arc(M+8,y-8,5,0,7);c.fill();wrap(s,M+28,W-2*M-28,`25px ${SN}`,34);y+=6});
+  const pic=map||svgImg;if(pic){const iw=W-2*M,ih=Math.min(iw*(pic.height/pic.width),620);need(ih+110);head(map?'Fence plan':'Gate layout');const sc=Math.min(iw/pic.width,ih/pic.height);const dw=pic.width*sc,dh=pic.height*sc;c.drawImage(pic,M+(iw-dw)/2,y-10,dw,dh);c.strokeStyle='#d5ddd7';c.lineWidth=2;c.strokeRect(M+(iw-dw)/2,y-10,dw,dh);y+=dh+20;
+    if(map)wrap(`Measured on ${q.map.mode==='geo'?'satellite imagery and NC OneMap county parcel lines':q.map.mode==='image'?'the county GIS map':'the property map'}. Yellow: lot lines. Green: new fence. Orange: gates.`,M,W-2*M,`21px ${SN}`,28,'#5a6a60')}
+  need(300);head('Your options');const bw=(W-2*M-30)/2;[[1,q.fence.material,R],[2,q.upgrade,U]].forEach(([i,mk,r],k)=>{const x=M+k*(bw+30);const on=q.choice===i;c.fillStyle=on?'#e4eee7':'#fff';c.strokeStyle=on?'#1f4d34':'#d5ddd7';c.lineWidth=on?4:2;c.fillRect(x,y-10,bw,190);c.strokeRect(x,y-10,bw,190);
+    c.fillStyle='#17211b';c.font=`600 24px ${SN}`;c.fillText(`Option ${i} · ${MAT[mk].name}`,x+22,y+30);c.font=`700 64px ${SL}`;c.fillStyle='#1f4d34';c.fillText(money(r.price),x+22,y+105);c.font=`21px ${SN}`;c.fillStyle='#5a6a60';c.fillText(`${money(r.price*dep/100)} deposit · ${money(r.price*(1-dep/100))} at completion`,x+22,y+150)});y+=210;
+  wrap(`${dep}% deposit due when signed; balance due on completion. A 3% convenience fee applies to card payments. Cash, check or card accepted; financing available.`,M,W-2*M,`22px ${SN}`,30,'#5a6a60');
+  head('Terms');TERMS.forEach(t=>{wrap('• '+t,M,W-2*M,`21px ${SN}`,29,'#3b463f');y+=4});
+  need(260);head('Acceptance');wrap('By signing, the customer accepts the scope, pricing and terms above for the option selected and authorizes Parker-D Fence Co. to proceed.',M,W-2*M,`22px ${SN}`,30,'#3b463f');y+=40;
+  if(sig)c.drawImage(sig,M,y-10,420,420*sig.height/sig.width);y+=110;c.strokeStyle='#17211b';c.lineWidth=2;c.beginPath();c.moveTo(M,y);c.lineTo(M+520,y);c.moveTo(M+620,y);c.lineTo(W-M,y);c.stroke();y+=30;c.font=`20px ${SN}`;c.fillStyle='#5a6a60';c.fillText('Customer signature'+(q.signer?' · '+q.signer:''),M,y);c.fillText('Date',M+620,y);
+  return pages}
+function b64bytes(d){const s=atob(d.split(',')[1]);const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
+function makePDF(pages){const enc=new TextEncoder();const parts=[];let off=0;const offs=[];const push=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);off+=b.length};
+  push('%PDF-1.4\n');const n=pages.length;const kids=[];for(let i=0;i<n;i++)kids.push(`${3+i*3} 0 R`);
+  const obj=(id,body,stream)=>{offs[id]=off;push(`${id} 0 obj\n${body}\n`);if(stream){push('stream\n');push(stream);push('\nendstream\n')}push('endobj\n')};
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,`<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${n} >>`);
+  pages.forEach((cv,i)=>{const pid=3+i*3,cid=pid+1,iid=pid+2;const jpg=b64bytes(cv.toDataURL('image/jpeg',.9));const cs=enc.encode('q 612 0 0 792 0 0 cm /Im0 Do Q');
+    obj(pid,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /Im0 ${iid} 0 R >> >> /Contents ${cid} 0 R >>`);obj(cid,`<< /Length ${cs.length} >>`,cs);
+    obj(iid,`<< /Type /XObject /Subtype /Image /Width ${cv.width} /Height ${cv.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>`,jpg)});
+  const total=3+n*3;const xo=off;let x=`xref\n0 ${total}\n0000000000 65535 f \n`;for(let i=1;i<total;i++)x+=String(offs[i]).padStart(10,'0')+' 00000 n \n';push(x+`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xo}\n%%EOF\n`);
+  return new Blob(parts,{type:'application/pdf'})}
+async function pdfBlob(){if(!q.mapImg&&(q.map.lines||[]).length)await captureMap();return makePDF(await proposalPages())}
+async function savePDF(){const name=`Parker-D-Proposal-${q.number}.pdf`;try{const b=await pdfBlob();
+  if(DL){try{await DL.save({filename:name,data:b});toast('PDF saved');return}catch(e){if(e&&e.code==='declined'){toast('Download cancelled');return}}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();toast('PDF ready')}catch(e){toast('Could not build the PDF here')}}
+async function sharePDF(){try{const b=await pdfBlob();const f=new File([b],`Parker-D-Proposal-${q.number}.pdf`,{type:'application/pdf'});const M=msgs();await navigator.share({files:[f],title:M.subject,text:M.body});setStatus('sent');logEv('shared pdf');saveSoon();render()}catch(e){if(e&&e.name!=='AbortError')toast('Sharing is not available here')}}
+
+/* ---------- deposit checkout (demo) ---------- */
+function payModal(){const R=calc(q,q.choice===2?q.upgrade:q.fence.material),dep=Math.round(R.price*PB.deposit/100),fee=Math.round(dep*0.03);
+  $('#modal').innerHTML=`<div class="modal" id="mbg"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="payt"><div class="row" style="justify-content:space-between"><h3 id="payt" class="slab" style="font-size:24px">Deposit for ${esc(q.number)}</h3><button class="x" type="button" id="payx" aria-label="Close">×</button></div>
+   <div class="kv"><span>Option ${q.choice} · ${esc(MAT[q.choice===2?q.upgrade:q.fence.material].name)}</span><span>${money(R.price)}</span><span>Deposit ${PB.deposit}%</span><span>${money(dep)}</span><span>Card convenience fee 3%</span><span>${money(fee)}</span><span><b>Charged today</b></span><span><b>${money(dep+fee)}</b></span></div>
+   <button class="paybtn" type="button" id="paywallet">Pay with phone wallet</button><div class="small" style="text-align:center;margin:8px 0">or</div><button class="btn" type="button" id="paycard" style="width:100%">Pay by card</button>
+   <p class="small" style="margin-bottom:0">Demo only: no card is charged. In the live app this button opens a secure Stripe Checkout page, which shows Apple Pay and Google Pay automatically and emails a receipt. Stripe charges 2.9% + 30¢ per card payment and has no monthly fee.</p></div></div>`;
+  const close=()=>$('#modal').innerHTML='';$('#payx').onclick=close;$('#mbg').onclick=e=>{if(e.target.id==='mbg')close()};
+  const pay=()=>{q.paid=dep;q.paidAt=new Date().toLocaleDateString('en-US');setStatus('paid');logEv('deposit paid (demo)');saveSoon();close();render();toast('Deposit recorded. Job is ready to schedule.')};$('#paywallet').onclick=pay;$('#paycard').onclick=pay}
+
+/* ---------- quick entry ---------- */
+function localParse(t){t=t.toLowerCase();const o={};
+  if(/black|vinyl[- ]coat/.test(t)&&/chain|link/.test(t))o.material='cl_black';else if(/chain|link|galv/.test(t))o.material='cl_galv';else if(/vinyl/.test(t))o.material='vinyl';else if(/alum|ornamental/.test(t))o.material='alum';else if(/wood|privacy|pine|cedar|picket/.test(t))o.material='wood';
+  const hm=t.match(/(\d{1,2})\s*(?:'|ft|foot|feet)\s*(?:tall|high)?\s*(?:galv|black|chain|wood|vinyl|alum|privacy|ornamental|pine|cedar|fence)/);if(hm)o.height=+hm[1];
+  const lens=[...t.matchAll(/(\d{2,4}(?:\.\d)?)\s*(?:'|ft|feet|foot|lf|linear)/g)].map(m=>+m[1]).filter(v=>v>=10&&v!==o.height);const cm=t.match(/(\d+)\s*corners?/);const corners=cm?+cm[1]:null;
+  const gates=[];for(const m of t.matchAll(/(\d{1,2}(?:\.\d)?)\s*(?:'|ft|foot)?\s*(double|single|walk|drive)?\s*(?:drive\s*)?gate/g)){const w=+m[1];gates.push({type:m[2]==='double'?'double':(m[2]==='walk'||w<=6)?'walk':'single',width:w,run:0})}
+  const gw=gates.map(g=>g.width);const fl=lens.filter(v=>!gw.includes(v));if(fl.length){const total=fl[0];const k=(corners??0)+1;o.runs=Array.from({length:k},(_,i)=>Math.round(total/k)+(i===0?total-Math.round(total/k)*k:0))}
+  if(gates.length)o.gates=gates;if(/tear|remove|rip out/.test(t))o.removal=o.runs?o.runs.reduce((a,b)=>a+b,0):0;if(/haul/.test(t))o.haul=true;if(/slope|hill/.test(t))o.terrain='slope';if(/rock|root/.test(t))o.terrain='rough';return o}
+function applyParsed(o){if(!o||typeof o!=='object')return 0;let n=0;const f=q.fence;if(MAT[o.material]){f.material=o.material;n++}if(+o.height>0){f.height=+o.height;n++}if(Array.isArray(o.runs)&&o.runs.length){f.runs=o.runs.map(v=>({len:Math.max(0,+v||0)}));n++}
+  if(typeof o.closed==='boolean')f.closed=o.closed;if(TERRAIN[o.terrain]){f.terrain=o.terrain;n++}if(o.removal!=null&&+o.removal>=0)f.removal=+o.removal;if(o.haul)f.haul=true;if(MAT[o.upgrade])q.upgrade=o.upgrade;
+  if(Array.isArray(o.gates)){q.gates=o.gates.filter(g=>+g.width>0).map(g=>({type:GT[g.type]?g.type:'single',width:+g.width,run:Number.isInteger(+g.run)?+g.run:-1,latch:LATCH[g.latch]?g.latch:'auto',hinge:'auto',shared:!!g.shared,qty:Math.max(1,+g.qty||1)}));n++}
+  const hs=MAT[f.material].heights;if(!hs.includes(+f.height))f.height=hs.reduce((a,b)=>Math.abs(b-f.height)<Math.abs(a-f.height)?b:a);return n}
+async function nlGo(){const t=$('#nl').value.trim(),msg=$('#nlmsg');if(!t){msg.textContent='Type or dictate the job first.';return}let n=0;
+  if(SAMPLE){msg.textContent='Claude is reading your notes…';try{const v=await SAMPLE.json(`You convert a fence contractor's field notes into quote fields. Return only JSON with these keys (omit keys the notes don't mention):
+{"material":"cl_galv"|"cl_black"|"wood"|"vinyl"|"alum","height":number,"runs":[numbers, ft, one per straight run in order],"closed":boolean,"terrain":"flat"|"slope"|"rough","removal":number,"haul":boolean,"upgrade":material key,"gates":[{"type":"walk"|"single"|"double","width":number,"run":0-based run index or -1 for stand-alone,"latch":"auto"|"fork"|"drop"|"duck"|"pad","shared":boolean,"qty":number}]}
+Rules: chain link with no color means cl_galv. If only total footage and a number of corners are given, split it into corners+1 runs as evenly as possible in whole feet. Run lengths include gate openings. Gates 6 ft or less are walk gates unless stated.
+Notes: """${t}"""`,{modelTier:'quick'});n=applyParsed(v)}catch(e){n=applyParsed(localParse(t))}}else n=applyParsed(localParse(t));
+  const m2=n?`Filled ${n} field group${n>1?'s':''}. Check the runs below.`:'Nothing recognized. Try "180 ft 6\' wood, 2 corners, 4\' walk gate".';saveSoon();render();const nl=$('#nl');if(nl)nl.value=t;const mm=$('#nlmsg');if(mm)mm.textContent=m2}
+
+function plainText(){const R=calc(q,q.fence.material),U=calc(q,q.upgrade),c=q.customer;return`Parker-D Fence Co. · Proposal ${q.number} (${q.date})\n${c.name}${c.attn?' · Attn: '+c.attn:''}\n${c.address} ${c.city}\n\nScope:\n${scope(R,q.fence.material).map(s=>'• '+s).join('\n')}\n\nOption 1, ${MAT[q.fence.material].name}: ${money(R.price)}\nOption 2, ${MAT[q.upgrade].name}: ${money(U.price)}\n${PB.deposit}% deposit due when signed, balance on completion. 3% fee on card payments. Valid 30 days.\n\nQuestions: 704-864-7173`}
+
+/* ---------- events ---------- */
+document.addEventListener('input',e=>{const t=e.target;
+  if(t.dataset.k){let v=t.type==='checkbox'?t.checked:t.value;if(t.type==='number'||t.type==='range'||/^gates\.\d+\.(run|width|qty)$/.test(t.dataset.k)||t.dataset.k==='fence.height')v=t.value===''?'':+t.value;
+    setP(q,t.dataset.k,v);if(t.dataset.k==='markup'){const b=$('#mkv');if(b)b.textContent=v+'%'}
+    if(t.dataset.k==='fence.material'){const hs=MAT[q.fence.material].heights;if(!hs.includes(+q.fence.height))q.fence.height=hs.includes(6)?6:hs[hs.length-1]}
+    if(t.tagName==='SELECT'||t.type==='checkbox'){if(step==='map'){renderSel();MV.draw();renderTicket()}else render();if(step==='map')changed()}else{renderTicket();if(step==='map'&&/^gates\./.test(t.dataset.k))MV.draw()}
+    if(t.dataset.k==='customer.name')renderHead();saveSoon()}
+  if(t.dataset.run!=null){q.fence.runs[+t.dataset.run].len=t.value===''?'':+t.value;renderTicket();saveSoon()}
+  if(t.dataset.pb){PB[t.dataset.pb]=t.value===''?0:+t.value;store.set('pdq.pb',PB);PBU=Date.now();store.set('pdq.pbu',PBU);pushSoon();renderTicket()}
+  if(t.dataset.set){SET[t.dataset.set]=t.value;store.set('pdq.set',SET);if(t.dataset.set==='esriKey')TILES.clear()}});
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.name==='choice'){q.choice=+t.value;saveSoon();render()}
+  if(t.id==='ownerv'){ownerView=!t.checked;renderTicket()}
+  if(t.dataset.run!=null||(/^gates\./.test(t.dataset.k||'')&&t.tagName==='INPUT'&&t.type!=='checkbox'&&step!=='map'))render();
+  if(t.id==='gisup'&&t.files&&t.files[0]){const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,2200/Math.max(im.width,im.height));const cv=document.createElement('canvas');cv.width=Math.round(im.width*s);cv.height=Math.round(im.height*s);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
+    MV.snap();q.map={...q.map,mode:'image',image:cv.toDataURL('image/jpeg',.88),ftPerPx:0,lines:[],parcels:[],view:null};q.gates=q.gates.filter(g=>g.line==null);MV.reset();MV.tool='cal';q.mapImg='';saveSoon();render();toast('Screenshot added. Now set the scale.')};im.src=fr.result};fr.readAsDataURL(t.files[0])}
+  if(t.id==='restore'&&t.files&&t.files[0]){const fr=new FileReader();fr.onload=()=>{try{const o=JSON.parse(fr.result);if(o.app!=='parkerd-quotes'||!Array.isArray(o.quotes))throw 0;const have=new Set(quotes.map(x=>x.id));let n=0;o.quotes.forEach(x=>{if(x&&x.id&&x.map&&x.fence){const i=quotes.findIndex(y=>y.id===x.id);if(i>=0)quotes[i]=x;else{quotes.push(x);n++}}});
+    if(o.PB){PB=Object.assign({},PB_DEFAULT,o.PB);store.set('pdq.pb',PB)}if(o.SET){SET=Object.assign(SET,o.SET,{esriKey:SET.esriKey});store.set('pdq.set',SET)}store.set('pdq2.quotes',quotes);render();toast(`Restored: ${n} new quote${n===1?'':'s'}, prices updated`)}catch(err){toast('That file is not a Parker-D backup')}};fr.readAsText(t.files[0])}
+  if(t.id==='open'&&t.value){const v=t.value;persist();if(v==='@yard'){q=sampleYard();MV.reset();persist()}else if(v==='@charter'){q=sampleCharter();MV.reset();persist()}else load(v);render()}});
+document.addEventListener('submit',async e=>{if(e.target.id==='addrform'){e.preventDefault();findAddr($('#addr').value)}
+  if(e.target.id==='pinform'){e.preventDefault();API.pin=$('#pinin').value.trim();await ping();if(API.authed){store.set('pdq.pin',API.pin);$('#modal').innerHTML='';toast('Unlocked. Syncing…');await sync();render()}else{const m=$('#pinmsg');if(m)m.textContent='That PIN did not work.'}}});
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.step){step=b.dataset.step;render();scrollTo(0,0);return}
+  if(b.id==='m-office'||b.id==='m-cust'){const m=b.id==='m-office'?'office':'cust';if(m===mode)return;persist();mode=m;store.set('pdq.mode',mode);custDone=false;const last=store.get('pdq2.last.'+mode,null);
+    if(mode==='cust'){const f=quotes.find(x=>x.id===last&&x.origin==='self'&&x.status==='draft');if(f)load(f.id);else{q=custBlank();MV.reset()}step='map';MV.tool='draw'}
+    else{if(last&&quotes.find(x=>x.id===last))load(last);else load((quotes.find(x=>x.origin!=='self')||{}).id);step='map'}render();return}
+  if(b.id==='newq'){persist();custDone=false;if(mode==='cust'){q=custBlank()}else q=blank('office');MV.reset();MV.tool='draw';step=mode==='cust'?'map':'customer';persist();render();toast(mode==='cust'?'Fresh start':'New quote '+q.number);return}
+  if(b.dataset.tool){MV.tool=b.dataset.tool;if(MV.tool!=='draw')MV.cur=null;MV.hover=null;document.querySelectorAll('[data-tool]').forEach(x=>x.setAttribute('aria-pressed',x===b));MV.draw();return}
+  if(b.id==='mundo')return undo();
+  if(b.id==='mfit'){MV.v=fitView(MV.W,MV.H,true);q.map.view=null;MV.draw();return}
+  if(b.id==='zin'||b.id==='zout'){const p=[MV.W/2,MV.H/2];MV.zoomAt(p,fromS(p),MV.v.s*(b.id==='zin'?1.6:1/1.6));return}
+  if(b.id==='usedemo'||b.id==='usedemo2'){MV.snap();q.map={...q.map,mode:'demo',ftPerPx:DEMO.ftPerPx,image:'',view:null,lines:q.map.mode==='demo'?q.map.lines:[],parcels:[{ring:DEMO.lot,subject:true}].concat(DEMO.nbrs.map(r=>({ring:r})))};if(q.map.lines.length===0)q.gates=q.gates.filter(g=>g.line==null);MV.reset();MV.blocked=false;MV.tool='draw';saveSoon();render();toast('Demo lot loaded. Tap to start your fence.');return}
+  if(b.id==='calset'){const v=+$('#calft').value;if(!(v>0)||MV.cal.length<2){toast('Mark two points and type the distance');return}const [a,c]=MV.cal;q.map.ftPerPx=v/Math.hypot(c[0]-a[0],c[1]-a[1]);MV.cal=[];MV.tool='draw';changed('Scale set. Now draw the fence.');render();return}
+  if(b.id==='delv')return delVertex();
+  if(b.dataset.delline!=null)return delLine(+b.dataset.delline);
+  if(b.id==='addrun'){q.fence.runs.push({len:''});render();const el=$('#run-'+(q.fence.runs.length-1));if(el)el.focus();saveSoon()}
+  if(b.dataset.delrun!=null){const i=+b.dataset.delrun;q.fence.runs.splice(i,1);q.gates.forEach(g=>{if(g.line==null){if(+g.run===i)g.run=-1;else if(+g.run>i)g.run=+g.run-1}});render();saveSoon()}
+  if(b.dataset.addgate){const t=b.dataset.addgate;q.gates.push({type:t,width:t==='walk'?4:t==='single'?12:16,run:q.fence.runs.some(r=>+r.len>0)?0:-1,latch:'auto',hinge:'auto',shared:false,qty:1});render();saveSoon()}
+  if(b.dataset.delgate!=null){MV.snap();q.gates.splice(+b.dataset.delgate,1);MV.selGate=null;if(step==='map')changed();else{render();saveSoon()}}
+  if(b.dataset.mat){q.fence.material=b.dataset.mat;const hs=MAT[q.fence.material].heights;if(!hs.includes(+q.fence.height))q.fence.height=hs.includes(6)?6:hs[hs.length-1];captureMap();render();saveSoon()}
+  if(b.id==='nlgo')nlGo();
+  if(b.id==='mic'&&DICT){if(b._on){try{await DICT.stop()}catch(err){}return}DICT.start().catch(()=>toast('Dictation unavailable'))}
+  if(b.id==='sigclear'){q.signature='';const c=$('#sig');if(c)c._used=0;sigInit();saveSoon()}
+  if(b.id==='copy'){try{await navigator.clipboard.writeText(plainText());toast('Proposal text copied')}catch(err){toast('Copy was blocked here')}}
+  if(b.id==='copymsg'){try{await navigator.clipboard.writeText($('#msgbody').value);setStatus('sent');saveSoon();toast('Message copied')}catch(err){toast('Copy was blocked here; select the text instead')}}
+  if(b.id==='mkemail')compose('email');if(b.id==='mktext')compose('text');
+  if(b.id==='pdf'||b.id==='pdf2')savePDF();if(b.id==='share')sharePDF();
+  if(b.id==='paydep')payModal();
+  if(b.id==='approve'||b.dataset.approve){if(b.dataset.approve){persist();load(b.dataset.approve)}q.status='approved';q.origin='self';logEv('approved');if(!q.mapImg)await captureMap();q.updatedAt=Date.now();persist();pushSoon();step='proposal';render();toast('Approved. Send it with the email or text button.');return}
+  if(b.dataset.review){persist();load(b.dataset.review);step='map';render();return}
+  if(b.id==='submitq'){const c=q.customer;if(!c.name||!(c.phone||c.email)){toast('Add your name and a phone or email');return}if(!(q.map.lines||[]).length){toast('Draw your fence on the map first');step='map';render();return}
+    if(!q.mapImg)await captureMap();
+    if(API.ok){b.disabled=true;b.textContent='Sending…';try{const r=await call('/api/requests',{method:'POST',body:JSON.stringify(q)});q.number=r.number;q.status='submitted';const i=quotes.findIndex(x=>x.id===q.id);if(i>=0)quotes.splice(i,1);store.set('pdq2.quotes',quotes);custDone=true;render()}
+      catch(err){b.disabled=false;b.textContent='Send my plan for approval';toast(err.message==='need_contact'?'Add your name and a phone or email':err.message==='need_drawing'?'Draw your fence on the map first':'Could not send right now. Please call 704-864-7173.')}return}
+    q.status='submitted';q.submittedAt=new Date().toISOString();q.updatedAt=Date.now();logEv('submitted from website');persist();custDone=true;render();return}
+  if(b.id==='custnew'){custDone=false;q=custBlank();MV.reset();step='map';render();return}
+  if(b.id==='backup'){persist();const data=JSON.stringify({app:'parkerd-quotes',v:2,at:new Date().toISOString(),quotes,PB,SET:Object.assign({},SET,{esriKey:''})});const name=`parkerd-backup-${today()}.json`;
+    if(DL){try{await DL.save({filename:name,data});toast('Backup saved');return}catch(err){if(err&&err.code==='declined')return}}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();toast('Backup downloaded');return}
+  if(b.id==='syncnow'){if(!API.authed){pinModal();return}await sync();toast(API.err?'Could not reach the server; saved on this device':'Synced');return}
+  if(b.id==='pinchange'||b.id==='syncbtn'){if(b.id==='syncbtn'&&API.authed){sync();return}if(!API.pinSet){toast('Set OFFICE_PIN in Cloudflare first');return}pinModal();return}
+  if(b.id==='pinskip'){$('#modal').innerHTML='';return}
+  if(b.id==='delq'){if(!b._armed){b._armed=1;b.textContent='Tap again to delete for good';setTimeout(()=>{b._armed=0;b.textContent='Delete this quote'},4000);return}
+    const id=q.id,wasSample=q.sample;quotes=quotes.filter(x=>x.id!==id);store.set('pdq2.quotes',quotes);if(API.authed&&!wasSample){try{await call('/api/quotes/'+encodeURIComponent(id),{method:'DELETE'})}catch(err){toast('Deleted here; will retry sync later')}}
+    if(!quotes.length)seed();load((quotes.find(x=>x.origin!=='self')||quotes[0]).id);step='customer';render();toast('Quote deleted');return}
+  if(b.id==='pbreset'){PB=Object.assign({},PB_DEFAULT);store.set('pdq.pb',PB);PBU=Date.now();store.set('pdq.pbu',PBU);pushSoon();render();toast('Sample prices restored')}
+  if(b.id==='wipe'){quotes=[];store.set('pdq2.quotes',[]);API.since=0;store.set('pdq.since',0);seed();sync();load(quotes[0].id);step='map';render();toast('Demo quotes reset')}});
+addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(()=>{if(step==='proposal')sigInit()},200)});
+addEventListener('keydown',e=>{if(step!=='map'||/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;if((e.key==='z'&&(e.metaKey||e.ctrlKey)))undo();if(e.key==='Escape'){MV.cur=null;MV.sel=null;MV.selGate=null;MV.draw();renderSel()}if((e.key==='Delete'||e.key==='Backspace')&&MV.sel)delVertex()});
+
+/* ---------- boot ---------- */
+function seed(){const a=sampleYard();quotes.push(a);const c=sampleCharter();c.number=a.number.replace(/\d+$/,'002');c.id+='c';quotes.push(c);const r=sampleRequest();r.number=a.number.replace(/\d+$/,'003');r.id+='r';quotes.push(r);store.set('pdq2.quotes',quotes)}
+if(!quotes.length)seed();try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+if(LOCK)mode='cust';
+{const last=store.get('pdq2.last.'+mode,null);if(mode==='cust'){const f=quotes.find(x=>x.id===last&&x.origin==='self'&&x.status==='draft');if(f)load(f.id);else{q=custBlank()}}else load(last&&quotes.find(x=>x.id===last)?last:quotes[0].id)}
+step='map';render();
+quotes.forEach(x=>{if(!x.mapImg&&(x.map.lines||[]).length){const keep=q;q=JSON.parse(JSON.stringify(x));captureMap();x.mapImg=q.mapImg;q=keep}});store.set('pdq2.quotes',quotes);{const f=quotes.find(x=>x.id===q.id);if(f&&f.mapImg&&!q.mapImg){q.mapImg=f.mapImg;renderTicket()}}
+if(window.claude&&window.claude.use){
+  claude.use('sample').then(s=>{SAMPLE=s}).catch(()=>{});
+  claude.use('downloads').then(d=>{DL=d}).catch(()=>{});
+  claude.use('dictation').then(d=>{DICT=d;if(!d)return;d.onFinal(({text})=>{const t=$('#nl');if(t)t.value=(t.value+' '+text).trim()});d.onState(({state})=>{const b=$('#mic');if(b){b._on=state==='listening';b.textContent=b._on?'Stop':'Dictate'}});const b=$('#mic');if(b)b.hidden=false}).catch(()=>{});
+}
+ping().then(()=>{if(!API.ok||LOCK)return;if(API.authed)sync();else if(API.pinSet&&mode==='office')pinModal()});
+setInterval(()=>{if(API.authed&&mode==='office'&&!document.hidden)sync()},45000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&API.authed&&mode==='office')sync()});
+window.__pd={API,sync,calc,geom,get q(){return q},MV,makePDF,proposalPages,pdfBlob};
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+name = "parkerd-quotes"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "parkerd-quotes-db"
+database_id = "7b6a6644-def5-43f9-834f-1e9d7abfc562"
+
+# OFFICE_PIN is a secret: set it in the Cloudflare dashboard (Settings > Variables and Secrets), never in this file.
