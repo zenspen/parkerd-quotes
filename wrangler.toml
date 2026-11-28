@@ -8,4 +8,8 @@ binding = "DB"
 database_name = "parkerd-quotes-db"
 database_id = "7b6a6644-def5-43f9-834f-1e9d7abfc562"
 
+[[kv_namespaces]]
+binding = "PDFS"
+id = "244aa98bcf474946a61afd20840d4f27"
+
 # OFFICE_PIN is a secret: set it in the Cloudflare dashboard (Settings > Variables and Secrets), never in this file.

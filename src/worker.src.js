@@ -60,6 +60,16 @@ async function api(req, env, url) {
     await env.DB.prepare("UPDATE quotes SET deleted=1, updated_at=?, data='{}' WHERE id=?").bind(now, mq[1]).run();
     return json({ ok: true, updatedAt: now });
   }
+  if (p === '/api/pdf' && m === 'POST') {
+    if (!env.PDFS) return json({ error: 'no_storage' }, 503);
+    const buf = await req.arrayBuffer();
+    if (!buf.byteLength || buf.byteLength > 20_000_000) return json({ error: 'bad_pdf' }, 400);
+    const head = new Uint8Array(buf, 0, 5); if (String.fromCharCode(...head) !== '%PDF-') return json({ error: 'bad_pdf' }, 400);
+    const number = S(url.searchParams.get('n')).replace(/[^\w-]/g, '').slice(0, 40) || 'proposal';
+    const rnd = crypto.getRandomValues(new Uint8Array(18)); const token = btoa(String.fromCharCode(...rnd)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    await env.PDFS.put('pdf:' + token, buf, { expirationTtl: 60 * 60 * 24 * 180, metadata: { number, at: Date.now() } });
+    return json({ ok: true, url: `${url.origin}/p/${token}/Parker-D-Proposal-${number}.pdf` });
+  }
   if (p === '/api/settings' && m === 'GET') {
     const r = await env.DB.prepare('SELECT updated_at,data FROM settings WHERE key=?').bind('pricebook').first();
     return json(r ? { updatedAt: r.updated_at, PB: JSON.parse(r.data) } : { updatedAt: 0, PB: null });
@@ -79,6 +89,13 @@ export default {
     try {
       if (url.pathname.startsWith('/api/')) return await api(req, env, url);
     } catch (e) { return json({ error: 'server_error', detail: S(e && e.message).slice(0, 200) }, 500); }
+    const pm = url.pathname.match(/^\/p\/([\w-]{20,40})(?:\/[\w.-]*)?$/);
+    if (pm) {
+      const r = env.PDFS ? await env.PDFS.getWithMetadata('pdf:' + pm[1], { type: 'arrayBuffer' }) : null;
+      if (!r || !r.value) return new Response('<!DOCTYPE html><meta name="viewport" content="width=device-width"><title>Parker-D Fence Co.</title><body style="font:18px system-ui;padding:32px;color:#17211b"><h1 style="color:#1f4d34">Parker-D Fence Co.</h1><p>This proposal link has expired or is not valid. Please call or text 704-864-7173 and we will send a fresh copy.</p></body>', { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } });
+      const n = (r.metadata && r.metadata.number) || 'proposal';
+      return new Response(r.value, { headers: { 'content-type': 'application/pdf', 'content-disposition': `inline; filename="Parker-D-Proposal-${n}.pdf"`, 'cache-control': 'private, max-age=3600', 'x-robots-tag': 'noindex' } });
+    }
     const ic = url.pathname.match(/^\/icon-(180|192|512)\.png$/);
     if (ic) return new Response(b64(ICONS[ic[1]]), { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
     if (url.pathname === '/manifest.webmanifest') return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json' } });
