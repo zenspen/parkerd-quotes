@@ -16,9 +16,12 @@ function row(q, now) { return [S(q.id), S(q.number), S(q.status || 'draft'), S(q
 
 async function api(req, env, url) {
   const p = url.pathname, m = req.method;
-  if (!env.DB) return json({ error: 'no_db' }, 503);
   const authed = !!env.OFFICE_PIN && same(req.headers.get('x-pin'), env.OFFICE_PIN);
-  if (p === '/api/ping') return json({ ok: true, pinSet: !!env.OFFICE_PIN, authed, now: Date.now() });
+  if (p === '/api/ping') {
+    let db = false; if (env.DB) { try { await env.DB.prepare('SELECT 1 FROM quotes LIMIT 1').all(); db = true; } catch (e) { db = false; } }
+    return json({ ok: true, db, pinSet: !!env.OFFICE_PIN, authed, now: Date.now() });
+  }
+  if (!env.DB) return json({ error: 'no_db' }, 503);
 
   // Public: website self-quote submissions
   if (p === '/api/requests' && m === 'POST') {

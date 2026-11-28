@@ -249,7 +249,7 @@ const API={ok:false,authed:false,pinSet:false,pin:store.get('pdq.pin',''),since:
 let PBU=store.get('pdq.pbu',0);
 async function call(path,o={}){const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),12000);let r;try{r=await fetch(path,{...o,signal:ac.signal,headers:{'content-type':'application/json','x-pin':API.pin}})}finally{clearTimeout(tm)}
   let j={};try{j=await r.json()}catch(e){}if(!r.ok){const e=new Error(j.error||('http_'+r.status));e.status=r.status;e.data=j;throw e}return j}
-async function ping(){if(location.protocol==='file:'){renderSync();return}try{const j=await call('/api/ping');API.ok=!!j.ok;API.pinSet=!!j.pinSet;API.authed=!!j.authed}catch(e){API.ok=false;API.authed=false}renderSync()}
+async function ping(){if(location.protocol==='file:'){renderSync();return}try{const j=await call('/api/ping');API.ok=!!j.ok&&j.db!==false;API.nodb=j.db===false;API.pinSet=!!j.pinSet;API.authed=!!j.authed&&!API.nodb}catch(e){API.ok=false;API.authed=false}renderSync()}
 async function sync(){if(!API.authed||API.busy)return;API.busy=true;renderSync();let cur=false;
   try{if(q&&quotes.some(x=>x.id===q.id))persist();
     const j=await call('/api/quotes?since='+(API.since||0));
